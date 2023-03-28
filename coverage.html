@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (62.3%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (62.6%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
@@ -63,7 +63,7 @@
 				
 				<option value="file3">github.com/logbn/zongzi/fsm.go (48.6%)</option>
 				
-				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (55.2%)</option>
+				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (54.5%)</option>
 				
 				<option value="file5">github.com/logbn/zongzi/fsm_types.go (44.4%)</option>
 				
@@ -477,7 +477,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 }
                 <span class="cov8" title="1">a.log.Infof("Found %d of %d peers (%d uninitialized)", len(members), len(a.peers), len(uninitialized))
                 // All peers resolved. Start agent.
-                if len(members) == len(a.peers) </span><span class="cov0" title="0">{
+                if len(members) == len(a.peers) </span><span class="cov8" title="1">{
                         break</span>
                 }
                 // All peers uninitialized. Initialize cluster.
@@ -1403,9 +1403,9 @@ func (fsm *fsmStateRadix) shardTouch(id, index uint64) <span class="cov0" title=
 }
 
 func (fsm *fsmStateRadix) shardIncr() uint64 <span class="cov0" title="0">{
-        val := fsm.metaGet(`indexShard`)
+        val := fsm.metaGet(`shardID`)
         val++
-        fsm.txn.Insert(`meta`, metaValue{`indexShard`, val})
+        fsm.txn.Insert(`meta`, metaValue{`shardID`, val})
         return val
 }</span>
 
@@ -1447,9 +1447,9 @@ func (fsm *fsmStateRadix) replicaTouch(id, index uint64) <span class="cov0" titl
 }
 
 func (fsm *fsmStateRadix) replicaIncr() uint64 <span class="cov8" title="1">{
-        val := fsm.metaGet(`indexReplica`)
+        val := fsm.metaGet(`replicaID`)
         val++
-        fsm.txn.Insert(`meta`, metaValue{`indexReplica`, val})
+        fsm.txn.Insert(`meta`, metaValue{`replicaID`, val})
         return val
 }</span>
 
@@ -1493,40 +1493,35 @@ func (fsm *fsmStateRadix) ReplicaIterateByHostID(hostID string, fn func(r Replic
 }
 
 type fsmStateMetaHeader struct {
-        Index        uint64 `json:"index"`
-        IndexShard   uint64 `json:"indexShard"`
-        IndexReplica uint64 `json:"indexReplica"`
-        CountHost    uint64 `json:"countHost"`
-        CountShard   uint64 `json:"countShard"`
-        CountReplica uint64 `json:"countReplica"`
+        Index     uint64 `json:"index"`
+        ShardID   uint64 `json:"shardID"`
+        ReplicaID uint64 `json:"replicaID"`
+        Hosts     uint64 `json:"hosts"`
+        Shards    uint64 `json:"shards"`
+        Replicas  uint64 `json:"replicas"`
 }
 
 func (f *fsmStateRadix) Save(w io.Writer) error <span class="cov8" title="1">{
         fsm := f.withTxn(false)
         // TODO - Maintain counts in meta so we don't have to recompute on every snapshot
-        var hostCount uint64
+        header := fsmStateMetaHeader{
+                Index:     fsm.metaGet(`index`),
+                ShardID:   fsm.metaGet(`shardID`),
+                ReplicaID: fsm.metaGet(`replicaID`),
+        }
         fsm.HostIterate(func(Host) bool </span><span class="cov8" title="1">{
-                hostCount++
+                header.Hosts++
                 return true
         }</span>)
-        <span class="cov8" title="1">var shardCount uint64
-        fsm.ShardIterate(func(Shard) bool </span><span class="cov8" title="1">{
-                shardCount++
+        <span class="cov8" title="1">fsm.ShardIterate(func(Shard) bool </span><span class="cov8" title="1">{
+                header.Shards++
                 return true
         }</span>)
-        <span class="cov8" title="1">var replicaCount uint64
-        fsm.ReplicaIterate(func(Replica) bool </span><span class="cov0" title="0">{
-                replicaCount++
+        <span class="cov8" title="1">fsm.ReplicaIterate(func(Replica) bool </span><span class="cov0" title="0">{
+                header.Replicas++
                 return true
         }</span>)
-        <span class="cov8" title="1">b, _ := json.Marshal(fsmStateMetaHeader{
-                Index:        fsm.metaGet(`index`),
-                IndexShard:   fsm.metaGet(`indexShard`),
-                IndexReplica: fsm.metaGet(`indexReplica`),
-                CountHost:    hostCount,
-                CountShard:   shardCount,
-                CountReplica: replicaCount,
-        })
+        <span class="cov8" title="1">b, _ := json.Marshal(header)
         w.Write(append(b, '\n'))
         fsm.HostIterate(func(h Host) bool </span><span class="cov8" title="1">{
                 b, _ := json.Marshal(h)
@@ -1561,24 +1556,24 @@ func (f *fsmStateRadix) recover(r io.Reader) (err error) <span class="cov0" titl
                 return err
         }</span>
         <span class="cov0" title="0">fsm.metaSet(`index`, header.Index)
-        fsm.metaSet(`indexShard`, header.IndexShard)
-        fsm.metaSet(`indexReplica`, header.IndexReplica)
+        fsm.metaSet(`shardID`, header.ShardID)
+        fsm.metaSet(`replicaID`, header.ReplicaID)
         var i uint64
-        for i = 0; i &lt; header.CountHost; i++ </span><span class="cov0" title="0">{
+        for i = 0; i &lt; header.Hosts; i++ </span><span class="cov0" title="0">{
                 var h Host
                 if err = decoder.Decode(&amp;h); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("parse host: %w", err)
                 }</span>
                 <span class="cov0" title="0">fsm.hostPut(h)</span>
         }
-        <span class="cov0" title="0">for i = 0; i &lt; header.CountShard; i++ </span><span class="cov0" title="0">{
+        <span class="cov0" title="0">for i = 0; i &lt; header.Shards; i++ </span><span class="cov0" title="0">{
                 var s Shard
                 if err = decoder.Decode(&amp;s); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("parse shard: %w", err)
                 }</span>
                 <span class="cov0" title="0">fsm.shardPut(s)</span>
         }
-        <span class="cov0" title="0">for i = 0; i &lt; header.CountReplica; i++ </span><span class="cov0" title="0">{
+        <span class="cov0" title="0">for i = 0; i &lt; header.Replicas; i++ </span><span class="cov0" title="0">{
                 var r Replica
                 if err = decoder.Decode(&amp;r); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("parse replica: %w", err)
