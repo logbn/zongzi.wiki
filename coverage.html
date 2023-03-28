@@ -477,7 +477,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 }
                 <span class="cov8" title="1">a.log.Infof("Found %d of %d peers (%d uninitialized)", len(members), len(a.peers), len(uninitialized))
                 // All peers resolved. Start agent.
-                if len(members) == len(a.peers) </span><span class="cov8" title="1">{
+                if len(members) == len(a.peers) </span><span class="cov0" title="0">{
                         break</span>
                 }
                 // All peers uninitialized. Initialize cluster.
@@ -498,7 +498,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
