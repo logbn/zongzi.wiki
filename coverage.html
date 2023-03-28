@@ -59,11 +59,11 @@
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/controller.go (53.0%)</option>
+				<option value="file2">github.com/logbn/zongzi/controller.go (51.8%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (46.8%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (48.6%)</option>
 				
-				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (58.0%)</option>
+				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (54.5%)</option>
 				
 				<option value="file5">github.com/logbn/zongzi/fsm_types.go (44.4%)</option>
 				
@@ -876,7 +876,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                 if !ok </span><span class="cov0" title="0">{
                         return
                 }</span>
-                <span class="cov8" title="1">if host.Updated &lt;= c.index </span><span class="cov8" title="1">{
+                <span class="cov8" title="1">if host.Updated &lt;= c.index </span><span class="cov0" title="0">{
                         return
                 }</span>
                 <span class="cov8" title="1">state.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
@@ -1140,7 +1140,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                 // Status Update
                 case command_action_status_update:<span class="cov8" title="1">
                         replica, ok := state.ReplicaGet(cmd.Replica.ID)
-                        if !ok </span><span class="cov0" title="0">{
+                        if !ok </span><span class="cov8" title="1">{
                                 fsm.log.Warningf("%v: %#v", ErrReplicaNotFound, cmd)
                                 break</span>
                         }
@@ -1517,7 +1517,7 @@ func (f *fsmStateRadix) Save(w io.Writer) error <span class="cov8" title="1">{
                 header.Shards++
                 return true
         }</span>)
-        <span class="cov8" title="1">fsm.ReplicaIterate(func(Replica) bool </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">fsm.ReplicaIterate(func(Replica) bool </span><span class="cov0" title="0">{
                 header.Replicas++
                 return true
         }</span>)
@@ -1533,7 +1533,7 @@ func (f *fsmStateRadix) Save(w io.Writer) error <span class="cov8" title="1">{
                 w.Write(append(b, '\n'))
                 return true
         }</span>)
-        <span class="cov8" title="1">fsm.ReplicaIterate(func(r Replica) bool </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">fsm.ReplicaIterate(func(r Replica) bool </span><span class="cov0" title="0">{
                 b, _ := json.Marshal(r)
                 w.Write(append(b, '\n'))
                 return true
