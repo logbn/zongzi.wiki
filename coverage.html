@@ -55,37 +55,37 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (73.3%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (78.9%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/controller.go (55.2%)</option>
+				<option value="file2">github.com/logbn/zongzi/controller.go (82.8%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (47.3%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (51.3%)</option>
 				
-				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (57.9%)</option>
+				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (69.7%)</option>
 				
-				<option value="file5">github.com/logbn/zongzi/fsm_types.go (44.4%)</option>
+				<option value="file5">github.com/logbn/zongzi/fsm_types.go (55.6%)</option>
 				
 				<option value="file6">github.com/logbn/zongzi/grpc_client_err.go (0.0%)</option>
 				
 				<option value="file7">github.com/logbn/zongzi/grpc_client_pool.go (87.5%)</option>
 				
-				<option value="file8">github.com/logbn/zongzi/grpc_server.go (29.4%)</option>
+				<option value="file8">github.com/logbn/zongzi/grpc_server.go (56.5%)</option>
 				
 				<option value="file9">github.com/logbn/zongzi/host_client.go (0.0%)</option>
 				
-				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (32.6%)</option>
+				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (39.9%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (32.7%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (40.2%)</option>
 				
-				<option value="file12">github.com/logbn/zongzi/persistent_state_machine.go (35.0%)</option>
+				<option value="file12">github.com/logbn/zongzi/persistent_state_machine.go (40.0%)</option>
 				
-				<option value="file13">github.com/logbn/zongzi/replica_client.go (0.0%)</option>
+				<option value="file13">github.com/logbn/zongzi/replica_client.go (52.4%)</option>
 				
 				<option value="file14">github.com/logbn/zongzi/state_machine.go (61.1%)</option>
 				
-				<option value="file15">github.com/logbn/zongzi/util.go (40.0%)</option>
+				<option value="file15">github.com/logbn/zongzi/util.go (42.0%)</option>
 				
 				</select>
 			</div>
@@ -192,13 +192,13 @@ func (a *Agent) Start() (err error) <span class="cov8" title="1">{
         a.wg.Add(1)
         go func() </span><span class="cov8" title="1">{
                 defer a.wg.Done()
+                defer a.log.Debugf("Stopped gRPC Server")
                 for </span><span class="cov8" title="1">{
                         if err := a.grpcServer.Start(a); err != nil </span><span class="cov0" title="0">{
                                 a.log.Errorf("Error starting gRPC server: %s", err.Error())
                         }</span>
                         <span class="cov8" title="1">select </span>{
                         case &lt;-a.ctx.Done():<span class="cov8" title="1">
-                                a.log.Debugf("Stopped gRPC Server")
                                 return</span>
                         case &lt;-a.clock.After(waitPeriod):<span class="cov0" title="0"></span>
                         }
@@ -318,7 +318,7 @@ func (a *Agent) Status() AgentStatus <span class="cov8" title="1">{
 // Read is thread safe.
 func (a *Agent) Read(fn func(State), linear ...bool) (err error) <span class="cov8" title="1">{
         if len(linear) &gt; 0 &amp;&amp; linear[0] </span><span class="cov8" title="1">{
-                err = a.readIndex()
+                err = a.readIndex(a.replicaConfig.ShardID)
                 if err != nil </span><span class="cov0" title="0">{
                         return
                 }</span>
@@ -328,13 +328,13 @@ func (a *Agent) Read(fn func(State), linear ...bool) (err error) <span class="co
 }
 
 // CreateShard creates a new shard
-func (a *Agent) CreateShard(uri, version string) (shard Shard, err error) <span class="cov0" title="0">{
+func (a *Agent) CreateShard(uri, version string) (shard Shard, err error) <span class="cov8" title="1">{
         a.log.Infof("Create shard %s@%s", uri, version)
         res, err := a.primePropose(newCmdShardPost(uri, version))
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
-        <span class="cov0" title="0">return Shard{
+        <span class="cov8" title="1">return Shard{
                 ID:      res.Value,
                 Type:    uri,
                 Version: version,
@@ -343,21 +343,22 @@ func (a *Agent) CreateShard(uri, version string) (shard Shard, err error) <span 
 }
 
 // CreateReplica creates a replica
-func (a *Agent) CreateReplica(shardID uint64, nodeHostID string, isNonVoting bool) (id uint64, err error) <span class="cov0" title="0">{
+func (a *Agent) CreateReplica(shardID uint64, nodeHostID string, isNonVoting bool) (id uint64, err error) <span class="cov8" title="1">{
+        a.log.Infof("Create replica %d, %s, %v", shardID, nodeHostID, isNonVoting)
         res, err := a.primePropose(newCmdReplicaPost(nodeHostID, shardID, isNonVoting))
-        if err == nil </span><span class="cov0" title="0">{
+        if err == nil </span><span class="cov8" title="1">{
                 id = res.Value
         }</span>
-        <span class="cov0" title="0">return</span>
+        <span class="cov8" title="1">return</span>
 }
 
 // RegisterStateMachine registers a non-persistent shard type. Call before Starting agent.
-func (a *Agent) RegisterStateMachine(uri, version string, factory StateMachineFactory, config ...ReplicaConfig) <span class="cov0" title="0">{
+func (a *Agent) RegisterStateMachine(uri, version string, factory StateMachineFactory, config ...ReplicaConfig) <span class="cov8" title="1">{
         cfg := DefaultReplicaConfig
         if len(config) &gt; 0 </span><span class="cov0" title="0">{
                 cfg = config[0]
         }</span>
-        <span class="cov0" title="0">a.shardTypes[uri] = shardType{
+        <span class="cov8" title="1">a.shardTypes[uri] = shardType{
                 Config:              cfg,
                 StateMachineFactory: factory,
                 Uri:                 uri,
@@ -366,12 +367,12 @@ func (a *Agent) RegisterStateMachine(uri, version string, factory StateMachineFa
 }
 
 // RegisterPersistentStateMachine registers a persistent shard type. Call before Starting agent.
-func (a *Agent) RegisterPersistentStateMachine(uri, version string, factory PersistentStateMachineFactory, config ...ReplicaConfig) <span class="cov0" title="0">{
+func (a *Agent) RegisterPersistentStateMachine(uri, version string, factory PersistentStateMachineFactory, config ...ReplicaConfig) <span class="cov8" title="1">{
         cfg := DefaultReplicaConfig
         if len(config) &gt; 0 </span><span class="cov0" title="0">{
                 cfg = config[0]
         }</span>
-        <span class="cov0" title="0">a.shardTypes[uri] = shardType{
+        <span class="cov8" title="1">a.shardTypes[uri] = shardType{
                 Config:                        cfg,
                 PersistentStateMachineFactory: factory,
                 Uri:                           uri,
@@ -399,19 +400,20 @@ func (a *Agent) HostID() (id string) <span class="cov8" title="1">{
 }
 
 // GetReplicaClient returns a ReplicaClient for a specific host.
-func (a *Agent) GetReplicaClient(replicaID uint64) (c *ReplicaClient) <span class="cov0" title="0">{
-        a.Read(func(s State) </span><span class="cov0" title="0">{
+func (a *Agent) GetReplicaClient(replicaID uint64) (c *ReplicaClient) <span class="cov8" title="1">{
+        a.Read(func(s State) </span><span class="cov8" title="1">{
                 replica, ok := s.ReplicaGet(replicaID)
                 if !ok || replica.ShardID == 0 </span><span class="cov0" title="0">{
                         return
                 }</span>
-                <span class="cov0" title="0">host, ok := s.HostGet(replica.HostID)
+                <span class="cov8" title="1">host, ok := s.HostGet(replica.HostID)
                 if !ok </span><span class="cov0" title="0">{
                         return
                 }</span>
-                <span class="cov0" title="0">c = newReplicaClient(replica, host, a)</span>
+                <span class="cov8" title="1">a.log.Debugf(`New replica client %s, %+v, %+v`, a.HostID(), replica, host)
+                c = newReplicaClient(replica, host, a)</span>
         })
-        <span class="cov0" title="0">return</span>
+        <span class="cov8" title="1">return</span>
 }
 
 // Stop stops the agent
@@ -524,7 +526,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -565,7 +567,7 @@ func (a *Agent) startPrimeReplica(members map[uint64]string, join bool) (err err
                 err = fmt.Errorf(`startPrimeReplica: %w`, err)
                 return
         }</span>
-        <span class="cov8" title="1">err = a.readIndex()
+        <span class="cov8" title="1">err = a.readIndex(a.replicaConfig.ShardID)
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
@@ -619,18 +621,18 @@ func (a *Agent) updateReplica() (err error) <span class="cov8" title="1">{
 }
 
 // readIndex blocks until it can read from the prime shard, indicating that the local replica is up to date.
-func (a *Agent) readIndex() (err error) <span class="cov8" title="1">{
+func (a *Agent) readIndex(shardID uint64) (err error) <span class="cov8" title="1">{
         var rs *dragonboat.RequestState
         for </span><span class="cov8" title="1">{
-                rs, err = a.host.ReadIndex(a.replicaConfig.ShardID, raftTimeout)
+                rs, err = a.host.ReadIndex(shardID, raftTimeout)
                 if err != nil || rs == nil </span><span class="cov8" title="1">{
-                        a.log.Infof(`Error reading prime shard index: %v`, err)
+                        a.log.Infof(`[%05x:%05x] Error reading shard index: %v`, a.replicaConfig.ReplicaID, shardID, err)
                         a.clock.Sleep(waitPeriod)
                         continue</span>
                 }
                 <span class="cov8" title="1">res := &lt;-rs.ResultC()
                 if !res.Completed() </span><span class="cov8" title="1">{
-                        a.log.Infof(`[%08x] Waiting for other nodes`, a.replicaConfig.ReplicaID)
+                        a.log.Infof(`[%05x:%05x]  Waiting for other nodes`, a.replicaConfig.ReplicaID, shardID)
                         rs.Release()
                         a.clock.Sleep(waitPeriod)
                         continue</span>
@@ -939,7 +941,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
                                         // Demote to NonVoting
                                 }</span>
                         } else <span class="cov0" title="0">{
@@ -950,23 +952,23 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                         if ok </span><span class="cov8" title="1">{
                                 continue</span>
                         }
-                        <span class="cov0" title="0">replica, _ := state.ReplicaGet(id)
-                        if replica.Status == ReplicaStatus_New </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">replica, _ := state.ReplicaGet(id)
+                        if replica.Status == ReplicaStatus_New </span><span class="cov8" title="1">{
                                 if replica.ShardID == 0 </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
-                                <span class="cov0" title="0">shard, ok := state.ShardGet(replica.ShardID)
+                                <span class="cov8" title="1">shard, ok := state.ShardGet(replica.ShardID)
                                 if !ok </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
-                                <span class="cov0" title="0">members := map[uint64]string{}
-                                state.ReplicaIterateByShardID(shard.ID, func(r Replica) bool </span><span class="cov0" title="0">{
-                                        if !r.IsNonVoting &amp;&amp; !r.IsWitness </span><span class="cov0" title="0">{
+                                <span class="cov8" title="1">members := map[uint64]string{}
+                                state.ReplicaIterateByShardID(shard.ID, func(r Replica) bool </span><span class="cov8" title="1">{
+                                        if !r.IsNonVoting &amp;&amp; !r.IsWitness </span><span class="cov8" title="1">{
                                                 members[r.ID] = r.HostID
                                         }</span>
-                                        <span class="cov0" title="0">return true</span>
+                                        <span class="cov8" title="1">return true</span>
                                 })
-                                <span class="cov0" title="0">toStart = append(toStart, controllerStartReplicaParams{
+                                <span class="cov8" title="1">toStart = append(toStart, controllerStartReplicaParams{
                                         index:        host.Updated,
                                         replicaID:    replica.ID,
                                         shardID:      shard.ID,
@@ -976,26 +978,26 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                         }
                 }
         }, true)
-        <span class="cov8" title="1">for _, params := range toStart </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">for _, params := range toStart </span><span class="cov8" title="1">{
                 item, ok := c.agent.shardTypes[params.shardType]
                 if !ok </span><span class="cov0" title="0">{
                         err = fmt.Errorf("Shard name not found in registry: %s", params.shardType)
                         break</span>
                 }
-                <span class="cov0" title="0">item.Config.ShardID = params.shardID
+                <span class="cov8" title="1">item.Config.ShardID = params.shardID
                 item.Config.ReplicaID = params.replicaID
-                if item.StateMachineFactory != nil </span><span class="cov0" title="0">{
+                if item.StateMachineFactory != nil </span><span class="cov8" title="1">{
                         shim := stateMachineFactoryShim(item.StateMachineFactory)
                         err = c.agent.host.StartConcurrentReplica(params.shardMembers, false, shim, item.Config)
-                }</span> else<span class="cov0" title="0"> {
+                }</span> else<span class="cov8" title="1"> {
                         shim := persistentStateMachineFactoryShim(item.PersistentStateMachineFactory)
                         err = c.agent.host.StartOnDiskReplica(params.shardMembers, false, shim, item.Config)
                 }</span>
-                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
                         err = fmt.Errorf("Failed to start replica: %w", err)
                         break</span>
                 }
-                <span class="cov0" title="0">var res Result
+                <span class="cov8" title="1">var res Result
                 res, err = c.agent.primePropose(newCmdReplicaUpdateStatus(params.replicaID, ReplicaStatus_Active))
                 if err != nil || res.Value != 1 </span><span class="cov0" title="0">{
                         err = fmt.Errorf("Failed to update replica status: %w", err)
@@ -1098,6 +1100,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
         default:<span class="cov0" title="0">
                 fsm.log.Errorf("Unrecognized cmd type %s", cmdBase.Type, cmdBase)</span>
         }
+        // fsm.log.Debugf(`Update: %d %s`, entry.Index, string(entry.Cmd))
         <span class="cov8" title="1">state := fsm.state.withTxn(true)
         defer state.commit()
         switch cmd.(type) </span>{
@@ -1137,7 +1140,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                 var cmd = cmd.(commandShard)
                 switch cmd.Action </span>{
                 // Post
-                case command_action_post:<span class="cov0" title="0">
+                case command_action_post:<span class="cov8" title="1">
                         cmd.Shard.ID = state.shardIncr()
                         cmd.Shard.Created = entry.Index
                         cmd.Shard.Updated = entry.Index
@@ -1155,7 +1158,11 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         }
                         <span class="cov8" title="1">cmd.Shard.Updated = entry.Index
                         state.shardPut(cmd.Shard)
-                        entry.Result.Value = 1</span>
+                        state.ReplicaIterateByShardID(cmd.Shard.ID, func(r Replica) bool </span><span class="cov0" title="0">{
+                                state.hostTouch(r.HostID, entry.Index)
+                                return true
+                        }</span>)
+                        <span class="cov8" title="1">entry.Result.Value = 1</span>
                 // Delete
                 case command_action_del:<span class="cov0" title="0">
                         shard, ok := state.ShardGet(cmd.Shard.ID)
@@ -1183,6 +1190,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         cmd.Replica.Created = entry.Index
                         cmd.Replica.Updated = entry.Index
                         state.replicaPut(cmd.Replica)
+                        state.hostTouch(cmd.Replica.HostID, entry.Index)
                         entry.Result.Value = cmd.Replica.ID</span>
                 // Status Update
                 case command_action_status_update:<span class="cov8" title="1">
@@ -1204,6 +1212,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         }
                         <span class="cov0" title="0">cmd.Replica.Updated = entry.Index
                         state.replicaPut(cmd.Replica)
+                        state.hostTouch(cmd.Replica.HostID, entry.Index)
                         entry.Result.Value = 1</span>
                 // Delete
                 case command_action_del:<span class="cov0" title="0">
@@ -1408,8 +1417,8 @@ func (fsm *fsmStateRadix) hostDelete(h Host) <span class="cov0" title="0">{
         fsm.txn.Delete(`host`, h)
 }</span>
 
-func (fsm *fsmStateRadix) hostTouch(id string, index uint64) <span class="cov0" title="0">{
-        if h, ok := fsm.HostGet(id); ok </span><span class="cov0" title="0">{
+func (fsm *fsmStateRadix) hostTouch(id string, index uint64) <span class="cov8" title="1">{
+        if h, ok := fsm.HostGet(id); ok </span><span class="cov8" title="1">{
                 h.Updated = index
                 fsm.hostPut(h)
         }</span>
@@ -1427,7 +1436,7 @@ func (fsm *fsmStateRadix) HostIterate(fn func(h Host) bool) <span class="cov8" t
 
 func (fsm *fsmStateRadix) ShardGet(id uint64) (s Shard, ok bool) <span class="cov8" title="1">{
         res, _ := fsm.txn.First(`shard`, `id`, id)
-        if res != nil </span><span class="cov0" title="0">{
+        if res != nil </span><span class="cov8" title="1">{
                 s = res.(Shard)
                 ok = true
         }</span>
@@ -1450,7 +1459,7 @@ func (fsm *fsmStateRadix) shardTouch(id, index uint64) <span class="cov0" title=
         }</span>
 }
 
-func (fsm *fsmStateRadix) shardIncr() uint64 <span class="cov0" title="0">{
+func (fsm *fsmStateRadix) shardIncr() uint64 <span class="cov8" title="1">{
         val := fsm.metaGet(`shardID`)
         val++
         fsm.txn.Insert(`meta`, metaValue{`shardID`, val})
@@ -1517,14 +1526,14 @@ func (fsm *fsmStateRadix) ReplicaIterate(fn func(r Replica) bool) <span class="c
         }
 }
 
-func (fsm *fsmStateRadix) ReplicaIterateByShardID(shardID uint64, fn func(r Replica) bool) <span class="cov0" title="0">{
+func (fsm *fsmStateRadix) ReplicaIterateByShardID(shardID uint64, fn func(r Replica) bool) <span class="cov8" title="1">{
         iter, err := fsm.txn.Get(`replica`, `ShardID`, shardID)
         if err != nil </span><span class="cov0" title="0">{
                 panic(err)</span>
         }
-        <span class="cov0" title="0">for </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">for </span><span class="cov8" title="1">{
                 res := iter.Next()
-                if res == nil || !fn(res.(Replica)) </span><span class="cov0" title="0">{
+                if res == nil || !fn(res.(Replica)) </span><span class="cov8" title="1">{
                         break</span>
                 }
         }
@@ -1594,14 +1603,8 @@ func (f *fsmStateRadix) Save(w io.Writer) error <span class="cov8" title="1">{
 
 func (f *fsmStateRadix) recover(r io.Reader) (err error) <span class="cov0" title="0">{
         fsm := f.withTxn(true)
-        defer func() </span><span class="cov0" title="0">{
-                if err == nil </span><span class="cov0" title="0">{
-                        fsm.commit()
-                }</span> else<span class="cov0" title="0"> {
-                        fsm.rollback()
-                }</span>
-        }()
-        <span class="cov0" title="0">decoder := json.NewDecoder(r)
+        defer fsm.commit()
+        decoder := json.NewDecoder(r)
         var header fsmStateMetaHeader
         if err := decoder.Decode(&amp;header); err != nil </span><span class="cov0" title="0">{
                 return err
@@ -1732,7 +1735,7 @@ func newCmdHostDel(nhid string) (b []byte) <span class="cov0" title="0">{
         return
 }</span>
 
-func newCmdShardPost(shardType, shardVersion string) (b []byte) <span class="cov0" title="0">{
+func newCmdShardPost(shardType, shardVersion string) (b []byte) <span class="cov8" title="1">{
         b, _ = json.Marshal(commandShard{command{
                 Action: command_action_post,
                 Type:   command_type_shard,
@@ -1945,12 +1948,14 @@ func newGrpcServer(listenAddr string, secrets []string) *grpcServer <span class=
 }</span>
 
 func (s *grpcServer) Probe(ctx context.Context, req *internal.ProbeRequest) (res *internal.ProbeResponse, err error) <span class="cov8" title="1">{
+        // s.agent.log.Debugf(`gRPC Req Probe: %#v`, req)
         return &amp;internal.ProbeResponse{
                 GossipAdvertiseAddress: s.agent.hostConfig.Gossip.AdvertiseAddress,
         }, nil
 }</span>
 
 func (s *grpcServer) Info(ctx context.Context, req *internal.InfoRequest) (res *internal.InfoResponse, err error) <span class="cov8" title="1">{
+        // s.agent.log.Debugf(`gRPC Req Info: %#v`, req)
         return &amp;internal.InfoResponse{
                 HostId:    s.agent.HostID(),
                 ReplicaId: s.agent.replicaConfig.ReplicaID,
@@ -1958,55 +1963,58 @@ func (s *grpcServer) Info(ctx context.Context, req *internal.InfoRequest) (res *
 }</span>
 
 func (s *grpcServer) Members(ctx context.Context, req *internal.MembersRequest) (res *internal.MembersResponse, err error) <span class="cov8" title="1">{
+        // s.agent.log.Debugf(`gRPC Req Members: %#v`, req)
         return &amp;internal.MembersResponse{
                 Members: s.agent.members,
         }, nil
 }</span>
 
 func (s *grpcServer) Join(ctx context.Context, req *internal.JoinRequest) (res *internal.JoinResponse, err error) <span class="cov8" title="1">{
+        // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
         res = &amp;internal.JoinResponse{}
         res.Value, err = s.agent.addReplica(req.HostId, s.agent.replicaConfig.ShardID, req.IsNonVoting)
         return
 }</span>
 
-func (s *grpcServer) Propose(ctx context.Context, req *internal.Request) (res *internal.Response, err error) <span class="cov0" title="0">{
-        if s.agent.Status() != AgentStatus_Ready </span><span class="cov0" title="0">{
+func (s *grpcServer) Propose(ctx context.Context, req *internal.Request) (res *internal.Response, err error) <span class="cov8" title="1">{
+        // s.agent.log.Debugf(`gRPC Req Propose: %#v`, req)
+        if !req.Linear &amp;&amp; !s.agent.hostConfig.NotifyCommit </span><span class="cov8" title="1">{
+                s.agent.log.Warningf(`%v`, ErrNotifyCommitDisabled)
+        }</span>
+        <span class="cov8" title="1">if s.agent.Status() != AgentStatus_Ready </span><span class="cov0" title="0">{
                 err = ErrAgentNotReady
                 return
         }</span>
-        <span class="cov0" title="0">rs, err := s.agent.host.Propose(s.agent.host.GetNoOPSession(req.ShardId), req.Data, raftTimeout)
+        <span class="cov8" title="1">rs, err := s.agent.host.Propose(s.agent.host.GetNoOPSession(req.ShardId), req.Data, raftTimeout)
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
-        <span class="cov0" title="0">defer rs.Release()
-        for </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">defer rs.Release()
+        for </span><span class="cov8" title="1">{
                 select </span>{
-                case r := &lt;-rs.ResultC():<span class="cov0" title="0">
+                case r := &lt;-rs.ResultC():<span class="cov8" title="1">
                         if r.Aborted() </span><span class="cov0" title="0">{
                                 err = ErrAborted
                                 return
-                        }</span> else<span class="cov0" title="0"> if r.Committed() </span><span class="cov0" title="0">{
-                                if !req.Linear </span><span class="cov0" title="0">{
-                                        return
-                                }</span>
-                        } else<span class="cov0" title="0"> if r.Completed() </span><span class="cov0" title="0">{
-                                if req.Linear </span><span class="cov0" title="0">{
-                                        res = &amp;internal.Response{
-                                                Value: r.GetResult().Value,
-                                                Data:  r.GetResult().Data,
-                                        }
-                                }</span>
-                                <span class="cov0" title="0">return</span>
-                        } else<span class="cov0" title="0"> if r.Dropped() </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov8" title="1"> if r.Committed() &amp;&amp; !req.Linear </span><span class="cov8" title="1">{
+                                res = &amp;internal.Response{}
+                                return
+                        }</span> else<span class="cov8" title="1"> if r.Completed() </span><span class="cov8" title="1">{
+                                res = &amp;internal.Response{
+                                        Value: r.GetResult().Value,
+                                        Data:  r.GetResult().Data,
+                                }
+                                return
+                        }</span> else<span class="cov8" title="1"> if r.Dropped() </span><span class="cov0" title="0">{
                                 err = ErrShardNotReady
                                 return
-                        }</span> else<span class="cov0" title="0"> if r.Rejected() </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov8" title="1"> if r.Rejected() </span><span class="cov0" title="0">{
                                 err = ErrRejected
                                 return
-                        }</span> else<span class="cov0" title="0"> if r.Terminated() </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov8" title="1"> if r.Terminated() </span><span class="cov0" title="0">{
                                 err = ErrShardClosed
                                 return
-                        }</span> else<span class="cov0" title="0"> if r.Timeout() </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov8" title="1"> if r.Timeout() </span><span class="cov0" title="0">{
                                 err = ErrTimeout
                                 return
                         }</span>
@@ -2024,6 +2032,7 @@ func (s *grpcServer) Propose(ctx context.Context, req *internal.Request) (res *i
 }
 
 func (s *grpcServer) Query(ctx context.Context, req *internal.Request) (res *internal.Response, err error) <span class="cov0" title="0">{
+        // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
         var r any
         if req.Linear </span><span class="cov0" title="0">{
                 r, err = s.agent.host.SyncRead(raftCtx(), req.ShardId, newLookupQuery(ctx, req.Data))
@@ -2037,6 +2046,7 @@ func (s *grpcServer) Query(ctx context.Context, req *internal.Request) (res *int
 }
 
 func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
+        // a.log.Errorf("Starting gRPC server on %s", s.listenAddr)
         s.agent = a
         lis, err := net.Listen("tcp", s.listenAddr)
         if err != nil </span><span class="cov0" title="0">{
@@ -2596,9 +2606,9 @@ type Request struct {
         Data    []byte `protobuf:"bytes,15,opt,name=data,proto3" json:"data,omitempty"`
 }
 
-func (x *Request) Reset() <span class="cov0" title="0">{
+func (x *Request) Reset() <span class="cov8" title="1">{
         *x = Request{}
-        if protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
                 mi := &amp;file_zongzi_proto_msgTypes[10]
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 ms.StoreMessageInfo(mi)
@@ -2611,14 +2621,14 @@ func (x *Request) String() string <span class="cov0" title="0">{
 
 func (*Request) ProtoMessage() {<span class="cov0" title="0">}</span>
 
-func (x *Request) ProtoReflect() protoreflect.Message <span class="cov0" title="0">{
+func (x *Request) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[10]
-        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov0" title="0">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-                if ms.LoadMessageInfo() == nil </span><span class="cov0" title="0">{
+                if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
                 }</span>
-                <span class="cov0" title="0">return ms</span>
+                <span class="cov8" title="1">return ms</span>
         }
         <span class="cov0" title="0">return mi.MessageOf(x)</span>
 }
@@ -2658,9 +2668,9 @@ type Response struct {
         Data  []byte `protobuf:"bytes,15,opt,name=data,proto3" json:"data,omitempty"`
 }
 
-func (x *Response) Reset() <span class="cov0" title="0">{
+func (x *Response) Reset() <span class="cov8" title="1">{
         *x = Response{}
-        if protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
                 mi := &amp;file_zongzi_proto_msgTypes[11]
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 ms.StoreMessageInfo(mi)
@@ -2673,14 +2683,14 @@ func (x *Response) String() string <span class="cov0" title="0">{
 
 func (*Response) ProtoMessage() {<span class="cov0" title="0">}</span>
 
-func (x *Response) ProtoReflect() protoreflect.Message <span class="cov0" title="0">{
+func (x *Response) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[11]
-        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov0" title="0">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-                if ms.LoadMessageInfo() == nil </span><span class="cov0" title="0">{
+                if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
                 }</span>
-                <span class="cov0" title="0">return ms</span>
+                <span class="cov8" title="1">return ms</span>
         }
         <span class="cov0" title="0">return mi.MessageOf(x)</span>
 }
@@ -3090,13 +3100,13 @@ func (c *zongziClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.C
         <span class="cov8" title="1">return out, nil</span>
 }
 
-func (c *zongziClient) Propose(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error) <span class="cov0" title="0">{
+func (c *zongziClient) Propose(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error) <span class="cov8" title="1">{
         out := new(Response)
         err := c.cc.Invoke(ctx, "/Zongzi/Propose", in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">return out, nil</span>
+        <span class="cov8" title="1">return out, nil</span>
 }
 
 func (c *zongziClient) Query(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error) <span class="cov0" title="0">{
@@ -3261,12 +3271,12 @@ func _Zongzi_Join_Handler(srv interface{}, ctx context.Context, dec func(interfa
         <span class="cov0" title="0">return interceptor(ctx, in, info, handler)</span>
 }
 
-func _Zongzi_Propose_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov0" title="0">{
+func _Zongzi_Propose_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov8" title="1">{
         in := new(Request)
         if err := dec(in); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">if interceptor == nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if interceptor == nil </span><span class="cov8" title="1">{
                 return srv.(ZongziServer).Propose(ctx, in)
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
@@ -3416,7 +3426,7 @@ func (shim *persistentStateMachineShim) RecoverFromSnapshot(r io.Reader, close &
         return shim.sm.RecoverFromSnapshot(r, close)
 }</span>
 
-func (shim *persistentStateMachineShim) Sync() error <span class="cov0" title="0">{
+func (shim *persistentStateMachineShim) Sync() error <span class="cov8" title="1">{
         return shim.sm.Sync()
 }</span>
 
@@ -3440,7 +3450,7 @@ type ReplicaClient struct {
         shardID        uint64
 }
 
-func newReplicaClient(replica Replica, host Host, a *Agent) *ReplicaClient <span class="cov0" title="0">{
+func newReplicaClient(replica Replica, host Host, a *Agent) *ReplicaClient <span class="cov8" title="1">{
         return &amp;ReplicaClient{
                 agent:          a,
                 hostApiAddress: host.ApiAddress,
@@ -3462,28 +3472,27 @@ func newReplicaClient(replica Replica, host Host, a *Agent) *ReplicaClient <span
 //
 //        false - if you want blind high-volume writes. Returned value and data will always be empty.
 //        true  - if you need a response.
-func (c *ReplicaClient) Propose(ctx context.Context, cmd []byte, linear bool) (value uint64, data []byte, err error) <span class="cov0" title="0">{
-        if !linear &amp;&amp; !c.agent.hostConfig.NotifyCommit </span><span class="cov0" title="0">{
-                c.agent.log.Warningf(`%v`, ErrNotifyCommitDisabled)
-        }</span>
-        <span class="cov0" title="0">var res *internal.Response
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+func (c *ReplicaClient) Propose(ctx context.Context, cmd []byte, linear bool) (value uint64, data []byte, err error) <span class="cov8" title="1">{
+        var res *internal.Response
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
+                c.agent.log.Debugf(`gRPC Client Propose Local: %s, %v`, string(cmd), linear)
                 res, err = c.agent.grpcServer.Propose(ctx, &amp;internal.Request{
                         ShardId: c.shardID,
                         Linear:  linear,
                         Data:    cmd,
                 })
-        }</span> else<span class="cov0" title="0"> {
+        }</span> else<span class="cov8" title="1"> {
+                c.agent.log.Debugf(`gRPC Client Propose Remote: %s, %v`, string(cmd), linear)
                 res, err = c.agent.grpcClientPool.get(c.hostApiAddress).Propose(ctx, &amp;internal.Request{
                         ShardId: c.shardID,
                         Linear:  linear,
                         Data:    cmd,
                 })
         }</span>
-        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
-        <span class="cov0" title="0">value = res.Value
+        <span class="cov8" title="1">value = res.Value
         data = res.Data
         return</span>
 }
@@ -3643,6 +3652,7 @@ var (
                 NodeHostDir:    "/var/lib/zongzi/raft",
                 RaftAddress:    DefaultRaftAddress,
                 RTTMillisecond: 5,
+                NotifyCommit:   true,
                 WALDir:         "/var/lib/zongzi/wal",
         }
         DefaultReplicaConfig = ReplicaConfig{
@@ -3863,7 +3873,7 @@ func parseUint64(s string) (uint64, error) <span class="cov0" title="0">{
 
 func keys[K comparable, V any](m map[K]V) []K <span class="cov8" title="1">{
         r := make([]K, 0, len(m))
-        for k := range m </span><span class="cov0" title="0">{
+        for k := range m </span><span class="cov8" title="1">{
                 r = append(r, k)
         }</span>
         <span class="cov8" title="1">return r</span>
