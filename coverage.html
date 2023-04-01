@@ -55,15 +55,15 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (80.4%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (80.3%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/controller.go (82.9%)</option>
+				<option value="file2">github.com/logbn/zongzi/controller.go (79.3%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (54.0%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (54.7%)</option>
 				
-				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (73.0%)</option>
+				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (61.3%)</option>
 				
 				<option value="file5">github.com/logbn/zongzi/fsm_types.go (61.9%)</option>
 				
@@ -380,7 +380,7 @@ func (a *Agent) GetHostClient(hostID string) (c *HostClient) <span class="cov0" 
                 if ok </span><span class="cov0" title="0">{
                         c = newHostClient(host, a)
                 }</span>
-        })
+        }, true)
         <span class="cov0" title="0">return</span>
 }
 
@@ -586,13 +586,13 @@ func (a *Agent) joinPrimeShard() (replicaID uint64, err error) <span class="cov8
 
 // updateHost adds host info to prime shard
 func (a *Agent) updateHost() (err error) <span class="cov8" title="1">{
-        meta, addr, err := a.parseMeta(a.HostID())
+        meta, apiAddr, err := a.parseMeta(a.HostID())
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
         <span class="cov8" title="1">shardTypes := keys(a.shardTypes)
         sort.Strings(shardTypes)
-        cmd := newCmdHostPut(a.HostID(), addr, meta, HostStatus_Active, shardTypes)
+        cmd := newCmdHostPut(a.HostID(), apiAddr, a.hostConfig.RaftAddress, meta, HostStatus_Active, shardTypes)
         a.log.Debugf("Updating host: %s", string(cmd))
         _, err = a.primePropose(cmd)
         return</span>
@@ -633,19 +633,17 @@ func (a *Agent) readIndex(shardID uint64) (err error) <span class="cov8" title="
 func (a *Agent) joinPrimeReplica(hostID string, shardID uint64, isNonVoting bool) (replicaID uint64, err error) <span class="cov8" title="1">{
         var ok bool
         var host Host
-        var written bool
         a.Read(func(s State) </span><span class="cov8" title="1">{
                 host, ok = s.HostGet(hostID)
                 if !ok </span><span class="cov8" title="1">{
                         return
                 }</span>
-        })
+        }, true)
         <span class="cov8" title="1">if host.ID == "" </span><span class="cov8" title="1">{
                 host, err = a.primeAddHost(hostID)
                 if err != nil </span><span class="cov0" title="0">{
                         return
                 }</span>
-                <span class="cov8" title="1">written = true</span>
         }
         <span class="cov8" title="1">a.Read(func(s State) </span><span class="cov8" title="1">{
                 s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
@@ -655,7 +653,7 @@ func (a *Agent) joinPrimeReplica(hostID string, shardID uint64, isNonVoting bool
                         }</span>
                         <span class="cov0" title="0">return true</span>
                 })
-        }, written)
+        }, true)
         <span class="cov8" title="1">if replicaID == 0 </span><span class="cov8" title="1">{
                 if replicaID, err = a.primeAddReplica(hostID, isNonVoting); err != nil </span><span class="cov0" title="0">{
                         return
@@ -739,7 +737,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                                 found = true
                                 return false
                         }</span>)
-                })
+                }, true)
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
@@ -754,7 +752,7 @@ func (a *Agent) primeAddHost(nhid string) (host Host, err error) <span class="co
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
-        <span class="cov8" title="1">cmd := newCmdHostPut(nhid, addr, meta, HostStatus_New, nil)
+        <span class="cov8" title="1">cmd := newCmdHostPut(nhid, addr, "", meta, HostStatus_New, nil)
         _, err = a.primePropose(cmd)
         if err != nil </span><span class="cov0" title="0">{
                 return
@@ -776,7 +774,7 @@ func (a *Agent) primeAddReplica(nhid string, isNonVoting bool) (id uint64, err e
         <span class="cov8" title="1">return</span>
 }
 
-// primeAddReplica proposes addition of replica metadata to the prime shard state
+// findLocalReplicaID proposes addition of replica metadata to the prime shard state
 func (a *Agent) findLocalReplicaID(shardID uint64) (id uint64) <span class="cov8" title="1">{
         nhInfo := a.host.GetNodeHostInfo(dragonboat.NodeHostInfoOption{false})
         for _, info := range nhInfo.LogInfo </span><span class="cov0" title="0">{
@@ -900,7 +898,7 @@ func (c *controller) Start() (err error) <span class="cov8" title="1">{
                         case &lt;-ctx.Done():<span class="cov0" title="0">
                                 return</span>
                         }
-                        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
                                 c.agent.log.Errorf("controller: %v", err)
                         }</span>
                 }
@@ -913,16 +911,25 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
         defer c.mutex.Unlock()
         var index uint64
         var hadErr bool
+        var shard Shard
         c.agent.Read(func(state State) </span><span class="cov8" title="1">{
-                index = state.Index()
+                host, ok := state.HostGet(c.agent.HostID())
+                if !ok </span><span class="cov0" title="0">{
+                        hadErr = true
+                        c.agent.log.Warningf("Host not found %s", c.agent.HostID())
+                        return
+                }</span>
+                <span class="cov8" title="1">index = host.Updated
                 if index &lt;= c.index </span><span class="cov8" title="1">{
                         return
                 }</span>
                 <span class="cov8" title="1">var found = map[uint64]bool{}
                 state.ReplicaIterateByHostID(c.agent.HostID(), func(r Replica) bool </span><span class="cov8" title="1">{
-                        found[r.ID] = false
-                        return true
-                }</span>)
+                        if r.ShardID &gt; 0 </span><span class="cov8" title="1">{
+                                found[r.ID] = false
+                        }</span>
+                        <span class="cov8" title="1">return true</span>
+                })
                 <span class="cov8" title="1">hostInfo := c.agent.host.GetNodeHostInfo(nodeHostInfoOption{})
                 for _, info := range hostInfo.ShardInfoList </span><span class="cov8" title="1">{
                         if replica, ok := state.ReplicaGet(info.ReplicaID); ok </span><span class="cov8" title="1">{
@@ -936,7 +943,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
-                        } else <span class="cov0" title="0">{
+                        } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
                                 // Remove raftNode
                         }</span>
                 }
@@ -944,14 +951,16 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                         if ok </span><span class="cov8" title="1">{
                                 continue</span>
                         }
-                        <span class="cov8" title="1">replica, _ := state.ReplicaGet(id)
-                        if replica.ShardID == 0 </span><span class="cov0" title="0">{
-                                continue</span>
-                        }
-                        <span class="cov8" title="1">shard, ok := state.ShardGet(replica.ShardID)
+                        <span class="cov8" title="1">replica, ok := state.ReplicaGet(id)
                         if !ok </span><span class="cov0" title="0">{
                                 hadErr = true
-                                err = fmt.Errorf("Shard not found")
+                                c.agent.log.Warningf("Replica not found")
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">shard, ok = state.ShardGet(replica.ShardID)
+                        if !ok </span><span class="cov0" title="0">{
+                                hadErr = true
+                                c.agent.log.Warningf("Shard not found")
                                 continue</span>
                         }
                         <span class="cov8" title="1">item, ok := c.agent.shardTypes[shard.Type]
@@ -959,11 +968,12 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                 c.agent.log.Warningf("Shard name not found in registry: %s", shard.Type)
                                 continue</span>
                         }
+                        // err := c.add(shard, replica)
                         <span class="cov8" title="1">members := state.ShardMembers(shard.ID)
                         item.Config.ShardID = shard.ID
                         item.Config.ReplicaID = replica.ID
                         item.Config.IsNonVoting = replica.IsNonVoting
-                        c.agent.log.Debugf("[%05d:%05d] Controller: Starting replica: %s", shard.ID, replica.ID, shard.Type)
+                        c.agent.log.Infof("[%05d:%05d] Controller: Starting replica: %s", shard.ID, replica.ID, shard.Type)
                         if item.StateMachineFactory != nil </span><span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
@@ -1016,8 +1026,11 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                         }</span>
                 }
         }, true)
-        <span class="cov8" title="1">if !hadErr </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">if !hadErr &amp;&amp; index &gt; c.index </span><span class="cov8" title="1">{
+                c.agent.log.Debugf("%s Finished processing %d", c.agent.HostID(), index)
                 c.index = index
+        }</span> else<span class="cov8" title="1"> {
+                err = nil
         }</span>
         <span class="cov8" title="1">return</span>
 }
@@ -1032,7 +1045,7 @@ func (c *controller) requestShardJoin(members map[uint64]string, shardID, replic
         for _, hostID := range members </span><span class="cov8" title="1">{
                 c.agent.Read(func(s State) </span><span class="cov8" title="1">{
                         host, ok = s.HostGet(hostID)
-                }</span>)
+                }</span>, true)
                 <span class="cov8" title="1">if !ok </span><span class="cov0" title="0">{
                         c.agent.log.Warningf(`Host not found %s`, hostID)
                         continue</span>
@@ -1150,9 +1163,9 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
         default:<span class="cov0" title="0">
                 fsm.log.Errorf("Unrecognized cmd type %s", cmdBase.Type, cmdBase)</span>
         }
-        // fsm.log.Debugf(`Update: %d %s`, entry.Index, string(entry.Cmd))
         <span class="cov8" title="1">state := fsm.state.withTxn(true)
         defer state.commit()
+        fsm.log.Debugf(`Update: %d %d %s`, entry.Index, state.Index(), string(entry.Cmd))
         switch cmd.(type) </span>{
         // Host
         case commandHost:<span class="cov8" title="1">
@@ -1261,6 +1274,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         }
                         <span class="cov8" title="1">replica.Status = cmd.Replica.Status
                         state.replicaPut(replica)
+                        state.hostTouch(replica.HostID, entry.Index)
                         state.shardTouch(replica.ShardID, entry.Index)
                         entry.Result.Value = 1</span>
                 // Put
@@ -1378,7 +1392,19 @@ func newFsmStateRadix() *fsmStateRadix <span class="cov8" title="1">{
                                         "id": &amp;memdb.IndexSchema{
                                                 Name:    "id",
                                                 Unique:  true,
-                                                Indexer: &amp;memdb.StringFieldIndex{Field: "ID"},
+                                                Indexer: &amp;memdb.UUIDFieldIndex{Field: "ID"},
+                                        },
+                                        "RaftAddress": &amp;memdb.IndexSchema{
+                                                Name:         "RaftAddress",
+                                                Unique:       false,
+                                                AllowMissing: true,
+                                                Indexer:      &amp;memdb.StringFieldIndex{Field: "RaftAddress"},
+                                        },
+                                        "ShardTypes": &amp;memdb.IndexSchema{
+                                                Name:         "ShardTypes",
+                                                Unique:       false,
+                                                AllowMissing: true,
+                                                Indexer:      &amp;memdb.StringSliceFieldIndex{Field: "ShardTypes"},
                                         },
                                 },
                         },
@@ -1403,7 +1429,7 @@ func newFsmStateRadix() *fsmStateRadix <span class="cov8" title="1">{
                                         "HostID": &amp;memdb.IndexSchema{
                                                 Name:    "HostID",
                                                 Unique:  false,
-                                                Indexer: &amp;memdb.StringFieldIndex{Field: "HostID"},
+                                                Indexer: &amp;memdb.UUIDFieldIndex{Field: "HostID"},
                                         },
                                         "ShardID": &amp;memdb.IndexSchema{
                                                 Name:    "ShardID",
@@ -1440,12 +1466,18 @@ func (fsm *fsmStateRadix) rollback() <span class="cov0" title="0">{
 }</span>
 
 func (fsm *fsmStateRadix) metaSet(key string, val uint64) <span class="cov0" title="0">{
-        fsm.txn.Insert(`meta`, metaValue{key, val})
-}</span>
+        err := fsm.txn.Insert(`meta`, metaValue{key, val})
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) metaSetIndex(val uint64) <span class="cov8" title="1">{
-        fsm.txn.Insert(`meta`, metaValue{`index`, val})
-}</span>
+        err := fsm.txn.Insert(`meta`, metaValue{`index`, val})
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) metaGet(key string) (val uint64) <span class="cov8" title="1">{
         res, _ := fsm.txn.First(`meta`, `id`, key)
@@ -1456,40 +1488,86 @@ func (fsm *fsmStateRadix) metaGet(key string) (val uint64) <span class="cov8" ti
 }
 
 func (fsm *fsmStateRadix) Index() (val uint64) <span class="cov8" title="1">{
-        res, _ := fsm.txn.First(`meta`, `id`, `index`)
-        if res != nil </span><span class="cov8" title="1">{
+        res, err := fsm.txn.First(`meta`, `id`, `index`)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov8" title="1">if res != nil </span><span class="cov8" title="1">{
                 val = res.(metaValue).Val
         }</span>
         <span class="cov8" title="1">return</span>
 }
 
 func (fsm *fsmStateRadix) HostGet(id string) (h Host, ok bool) <span class="cov8" title="1">{
-        res, _ := fsm.txn.First(`host`, `id`, id)
-        if res != nil </span><span class="cov8" title="1">{
+        res, err := fsm.txn.First(`host`, `id`, id)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov8" title="1">if res != nil </span><span class="cov8" title="1">{
                 h = res.(Host)
                 ok = true
         }</span>
         <span class="cov8" title="1">return</span>
 }
 
+func (fsm *fsmStateRadix) HostIterateByShardType(shardType string, fn func(h Host) bool) <span class="cov0" title="0">{
+        iter, err := fsm.txn.Get(`host`, `ShardTypes`, shardType)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">for </span><span class="cov0" title="0">{
+                res := iter.Next()
+                if res == nil || !fn(res.(Host)) </span><span class="cov0" title="0">{
+                        break</span>
+                }
+        }
+}
+
 func (fsm *fsmStateRadix) hostPut(h Host) <span class="cov8" title="1">{
-        fsm.txn.Insert(`host`, h)
-}</span>
+        err := fsm.txn.Insert(`host`, h)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) hostDelete(h Host) <span class="cov0" title="0">{
-        fsm.txn.Delete(`host`, h)
-}</span>
+        err := fsm.txn.Delete(`host`, h)
+        if err != nil &amp;&amp; err != memdb.ErrNotFound </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) hostTouch(id string, index uint64) <span class="cov8" title="1">{
-        if h, ok := fsm.HostGet(id); ok </span><span class="cov8" title="1">{
-                h.Updated = index
-                fsm.hostPut(h)
+        h, ok := fsm.HostGet(id)
+        if !ok </span><span class="cov0" title="0">{
+                fsm.HostIterate(func(h Host) bool </span><span class="cov0" title="0">{
+                        fmt.Println(h.ID, h.Updated)
+                        return true
+                }</span>)
+                <span class="cov0" title="0">panic(`Host not found "` + id + fmt.Sprintf(`" %#v`, h))</span>
+        }
+        <span class="cov8" title="1">h.Updated = index
+        fsm.hostPut(h)</span>
+}
+
+func (fsm *fsmStateRadix) hostByRaftAddress(raftAddress string) (h Host, ok bool) <span class="cov0" title="0">{
+        res, err := fsm.txn.First(`host`, `RaftAddress`, raftAddress)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">if res != nil </span><span class="cov0" title="0">{
+                h = res.(Host)
+                ok = true
         }</span>
+        <span class="cov0" title="0">return</span>
 }
 
 func (fsm *fsmStateRadix) HostIterate(fn func(h Host) bool) <span class="cov8" title="1">{
-        iter, _ := fsm.txn.Get(`host`, `id_prefix`, "")
-        for </span><span class="cov8" title="1">{
+        iter, err := fsm.txn.Get(`host`, `id_prefix`, "")
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov8" title="1">for </span><span class="cov8" title="1">{
                 res := iter.Next()
                 if res == nil || !fn(res.(Host)) </span><span class="cov8" title="1">{
                         break</span>
@@ -1498,8 +1576,11 @@ func (fsm *fsmStateRadix) HostIterate(fn func(h Host) bool) <span class="cov8" t
 }
 
 func (fsm *fsmStateRadix) ShardGet(id uint64) (s Shard, ok bool) <span class="cov8" title="1">{
-        res, _ := fsm.txn.First(`shard`, `id`, id)
-        if res != nil </span><span class="cov8" title="1">{
+        res, err := fsm.txn.First(`shard`, `id`, id)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov8" title="1">if res != nil </span><span class="cov8" title="1">{
                 s = res.(Shard)
                 ok = true
         }</span>
@@ -1507,13 +1588,18 @@ func (fsm *fsmStateRadix) ShardGet(id uint64) (s Shard, ok bool) <span class="co
 }
 
 func (fsm *fsmStateRadix) shardPut(s Shard) <span class="cov8" title="1">{
-        fsm.txn.Insert(`shard`, s)
-
-}</span>
+        err := fsm.txn.Insert(`shard`, s)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) shardDelete(s Shard) <span class="cov0" title="0">{
-        fsm.txn.Delete(`shard`, s)
-}</span>
+        err := fsm.txn.Delete(`shard`, s)
+        if err != nil &amp;&amp; err != memdb.ErrNotFound </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) shardTouch(id, index uint64) <span class="cov8" title="1">{
         if s, ok := fsm.ShardGet(id); ok </span><span class="cov8" title="1">{
@@ -1566,12 +1652,18 @@ func (fsm *fsmStateRadix) ReplicaGet(id uint64) (r Replica, ok bool) <span class
 }
 
 func (fsm *fsmStateRadix) replicaPut(r Replica) <span class="cov8" title="1">{
-        fsm.txn.Insert(`replica`, r)
-}</span>
+        err := fsm.txn.Insert(`replica`, r)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) replicaDelete(r Replica) <span class="cov0" title="0">{
-        fsm.txn.Delete(`replica`, r)
-}</span>
+        err := fsm.txn.Delete(`replica`, r)
+        if err != nil &amp;&amp; err != memdb.ErrNotFound </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
 
 func (fsm *fsmStateRadix) replicaTouch(id, index uint64) <span class="cov0" title="0">{
         if r, ok := fsm.ReplicaGet(id); ok </span><span class="cov0" title="0">{
@@ -1736,8 +1828,9 @@ type Host struct {
         Created uint64     `json:"created"`
         Updated uint64     `json:"updated"`
 
-        ApiAddress string   `json:"apiAddress"`
-        ShardTypes []string `json:"shardTypes"`
+        ApiAddress  string   `json:"apiAddress"`
+        RaftAddress string   `json:"raftAddress"`
+        ShardTypes  []string `json:"shardTypes"`
 }
 
 type Shard struct {
@@ -1784,16 +1877,17 @@ type commandReplica struct {
         Replica Replica `json:"replica"`
 }
 
-func newCmdHostPut(nhid, apiAddr string, meta []byte, status HostStatus, shardTypes []string) (b []byte) <span class="cov8" title="1">{
+func newCmdHostPut(nhid, apiAddr, raftAddr string, meta []byte, status HostStatus, shardTypes []string) (b []byte) <span class="cov8" title="1">{
         b, _ = json.Marshal(commandHost{command{
                 Action: command_action_put,
                 Type:   command_type_host,
         }, Host{
-                ApiAddress: apiAddr,
-                ID:         nhid,
-                Meta:       meta,
-                ShardTypes: shardTypes,
-                Status:     status,
+                ApiAddress:  apiAddr,
+                ID:          nhid,
+                Meta:        meta,
+                RaftAddress: raftAddr,
+                ShardTypes:  shardTypes,
+                Status:      status,
         }})
         return
 }</span>
