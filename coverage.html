@@ -55,37 +55,37 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (79.2%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (81.1%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/controller.go (82.2%)</option>
+				<option value="file2">github.com/logbn/zongzi/controller.go (83.8%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (54.3%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (55.1%)</option>
 				
-				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (58.6%)</option>
+				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (71.2%)</option>
 				
 				<option value="file5">github.com/logbn/zongzi/fsm_types.go (61.9%)</option>
 				
 				<option value="file6">github.com/logbn/zongzi/grpc_client_err.go (0.0%)</option>
 				
-				<option value="file7">github.com/logbn/zongzi/grpc_client_pool.go (87.5%)</option>
+				<option value="file7">github.com/logbn/zongzi/grpc_client_pool.go (75.0%)</option>
 				
-				<option value="file8">github.com/logbn/zongzi/grpc_server.go (65.8%)</option>
+				<option value="file8">github.com/logbn/zongzi/grpc_server.go (68.4%)</option>
 				
 				<option value="file9">github.com/logbn/zongzi/host_client.go (0.0%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (40.3%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (49.2%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (50.0%)</option>
 				
-				<option value="file12">github.com/logbn/zongzi/persistent_state_machine.go (55.0%)</option>
+				<option value="file12">github.com/logbn/zongzi/persistent_state_machine.go (60.0%)</option>
 				
 				<option value="file13">github.com/logbn/zongzi/replica_client.go (90.5%)</option>
 				
-				<option value="file14">github.com/logbn/zongzi/state_machine.go (61.1%)</option>
+				<option value="file14">github.com/logbn/zongzi/state_machine.go (72.2%)</option>
 				
-				<option value="file15">github.com/logbn/zongzi/util.go (44.4%)</option>
+				<option value="file15">github.com/logbn/zongzi/util.go (41.2%)</option>
 				
 				</select>
 			</div>
@@ -171,7 +171,6 @@ func NewAgent(clusterName string, peers []string, opts ...AgentOption) (a *Agent
         a.hostConfig.DeploymentID = mustBase36Decode(clusterName)
         a.hostConfig.AddressByNodeHostID = true
         a.hostConfig.Gossip.Meta = append(a.hostConfig.Gossip.Meta, []byte(`|`+a.advertiseAddress)...)
-        a.hostConfig.RaftEventListener = newCompositeRaftEventListener(a.controller, a.hostConfig.RaftEventListener)
         a.grpcClientPool = newGrpcClientPool(1e4, a.secrets)
         a.grpcServer = newGrpcServer(a.bindAddress, a.secrets)
         return a, nil</span>
@@ -181,16 +180,15 @@ func (a *Agent) Start() (err error) <span class="cov8" title="1">{
         var init bool
         defer func() </span><span class="cov8" title="1">{
                 if err == nil </span><span class="cov8" title="1">{
-                        a.setStatus(AgentStatus_Ready)
                         a.controller.Start()
-                }</span> else<span class="cov0" title="0"> {
-                        a.grpcServer.Stop()
+                        a.setStatus(AgentStatus_Ready)
                 }</span>
         }()
         <span class="cov8" title="1">a.ctx, a.ctxCancel = context.WithCancel(context.Background())
         // Start gRPC server
         a.wg.Add(1)
         go func() </span><span class="cov8" title="1">{
+                defer a.grpcServer.Stop()
                 defer a.wg.Done()
                 defer a.log.Debugf("Stopped gRPC Server")
                 for </span><span class="cov8" title="1">{
@@ -270,7 +268,7 @@ func (a *Agent) Start() (err error) <span class="cov8" title="1">{
                                 return
                         }</span>
                 }
-        } else<span class="cov0" title="0"> {
+        } else<span class="cov8" title="1"> {
                 a.setStatus(AgentStatus_Rejoining)
                 err = a.startPrimeReplica(nil, false)
                 if err != nil </span><span class="cov0" title="0">{
@@ -414,24 +412,25 @@ func (a *Agent) Stop() <span class="cov8" title="1">{
         a.controller.Stop()
         a.ctxCancel()
         a.wg.Wait()
-        a.stopReplica(a.replicaConfig)
-        a.grpcClientPool.Close()
-        a.log.Infof("Agent stopped.")
-}</span>
+        if a.host != nil </span><span class="cov8" title="1">{
+                a.host.Close()
+        }</span>
+        <span class="cov8" title="1">a.setStatus(AgentStatus_Stopped)</span>
+}
 
 func (a *Agent) setStatus(s AgentStatus) <span class="cov8" title="1">{
         a.mutex.Lock()
         defer a.mutex.Unlock()
-        a.log.Debugf("Agent Status: %v", s)
+        a.log.Infof("%s Agent Status: %v", a.HostID(), s)
         a.status = s
 }</span>
 
-func (a *Agent) stopReplica(cfg ReplicaConfig) (err error) <span class="cov8" title="1">{
+func (a *Agent) stopReplica(cfg ReplicaConfig) (err error) <span class="cov0" title="0">{
         err = a.host.StopReplica(cfg.ShardID, cfg.ReplicaID)
         if err != nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("Failed to stop replica: %w", err)
         }</span>
-        <span class="cov8" title="1">return</span>
+        <span class="cov0" title="0">return</span>
 }
 
 // resolvePeerGossipSeed resolves peer api address list to peer gossip address list
@@ -647,8 +646,8 @@ func (a *Agent) joinPrimeReplica(hostID string, shardID uint64, isNonVoting bool
                 }</span>
         }
         <span class="cov8" title="1">a.Read(func(s State) </span><span class="cov8" title="1">{
-                s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov0" title="0">{
-                        if r.ShardID == shardID </span><span class="cov0" title="0">{
+                s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
+                        if r.ShardID == shardID </span><span class="cov8" title="1">{
                                 replicaID = r.ID
                                 return false
                         }</span>
@@ -679,7 +678,7 @@ func (a *Agent) joinShardReplica(hostID string, shardID, replicaID uint64, isNon
                 }</span>
                 <span class="cov0" title="0">err = a.host.SyncRequestAddReplica(raftCtx(), shardID, replicaID, hostID, m.ConfigChangeID)</span>
         }
-        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
                 return
         }</span>
         <span class="cov8" title="1">return replicaID, nil</span>
@@ -778,8 +777,8 @@ func (a *Agent) primeAddReplica(nhid string, isNonVoting bool) (id uint64, err e
 // findLocalReplicaID proposes addition of replica metadata to the prime shard state
 func (a *Agent) findLocalReplicaID(shardID uint64) (id uint64) <span class="cov8" title="1">{
         nhInfo := a.host.GetNodeHostInfo(dragonboat.NodeHostInfoOption{false})
-        for _, info := range nhInfo.LogInfo </span><span class="cov0" title="0">{
-                if info.ShardID == shardID </span><span class="cov0" title="0">{
+        for _, info := range nhInfo.LogInfo </span><span class="cov8" title="1">{
+                if info.ShardID == shardID </span><span class="cov8" title="1">{
                         return info.ReplicaID
                 }</span>
         }
@@ -874,7 +873,6 @@ type controller struct {
         ctx    context.Context
         cancel context.CancelFunc
         mutex  sync.RWMutex
-        leader bool
         index  uint64
 }
 
@@ -886,7 +884,6 @@ func newController(a *Agent) *controller <span class="cov8" title="1">{
 
 func (c *controller) Start() (err error) <span class="cov8" title="1">{
         c.mutex.Lock()
-        defer c.mutex.Unlock()
         var ctx context.Context
         ctx, c.cancel = context.WithCancel(context.Background())
         go func() </span><span class="cov8" title="1">{
@@ -904,7 +901,8 @@ func (c *controller) Start() (err error) <span class="cov8" title="1">{
                         }</span>
                 }
         }()
-        <span class="cov8" title="1">return</span>
+        <span class="cov8" title="1">c.mutex.Unlock()
+        return c.tick()</span>
 }
 
 func (c *controller) tick() (err error) <span class="cov8" title="1">{
@@ -921,7 +919,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                         return
                 }</span>
                 <span class="cov8" title="1">index = host.Updated
-                if index &lt;= c.index </span><span class="cov0" title="0">{
+                if index &lt;= c.index </span><span class="cov8" title="1">{
                         return
                 }</span>
                 <span class="cov8" title="1">var found = map[uint64]bool{}
@@ -941,7 +939,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -991,7 +989,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                                 break</span>
                                         }
                                         <span class="cov8" title="1">err = c.agent.host.StartConcurrentReplica(nil, true, shim, item.Config)</span>
-                                case ReplicaStatus_Active:<span class="cov0" title="0">
+                                case ReplicaStatus_Active:<span class="cov8" title="1">
                                         err = c.agent.host.StartConcurrentReplica(nil, false, shim, item.Config)</span>
                                 }
                         } else<span class="cov8" title="1"> {
@@ -1010,7 +1008,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                                 break</span>
                                         }
                                         <span class="cov8" title="1">err = c.agent.host.StartOnDiskReplica(nil, true, shim, item.Config)</span>
-                                case ReplicaStatus_Active:<span class="cov0" title="0">
+                                case ReplicaStatus_Active:<span class="cov8" title="1">
                                         err = c.agent.host.StartOnDiskReplica(nil, false, shim, item.Config)</span>
                                 }
                         }
@@ -1077,22 +1075,10 @@ func (c *controller) requestShardJoin(members map[uint64]string, shardID, replic
 func (c *controller) Stop() <span class="cov8" title="1">{
         c.mutex.Lock()
         defer c.mutex.Unlock()
+        c.index = 0
         if c.cancel != nil </span><span class="cov8" title="1">{
                 c.cancel()
         }</span>
-}
-
-func (c *controller) LeaderUpdated(info LeaderInfo) <span class="cov8" title="1">{
-        switch info.ShardID </span>{
-        case c.agent.replicaConfig.ShardID:<span class="cov8" title="1">
-                c.mutex.Lock()
-                defer c.mutex.Unlock()
-                if info.LeaderID == info.ReplicaID </span><span class="cov8" title="1">{
-                        c.leader = true
-                }</span> else<span class="cov8" title="1"> {
-                        c.leader = false
-                }</span>
-        }
 }
 </pre>
 		
@@ -1314,7 +1300,7 @@ func (fsm *fsm) SaveSnapshot(w io.Writer, _ statemachine.ISnapshotFileCollection
 }</span>
 
 // func (fsm *fsm) RecoverFromSnapshot(r io.Reader, close &lt;-chan struct{}) (err error) {
-func (fsm *fsm) RecoverFromSnapshot(r io.Reader, _ []statemachine.SnapshotFile, _ &lt;-chan struct{}) error <span class="cov0" title="0">{
+func (fsm *fsm) RecoverFromSnapshot(r io.Reader, _ []statemachine.SnapshotFile, _ &lt;-chan struct{}) error <span class="cov8" title="1">{
         return fsm.state.recover(r)
 }</span>
 
@@ -1463,7 +1449,7 @@ func (fsm *fsmStateRadix) rollback() <span class="cov0" title="0">{
         fsm.txn.Abort()
 }</span>
 
-func (fsm *fsmStateRadix) metaSet(key string, val uint64) <span class="cov0" title="0">{
+func (fsm *fsmStateRadix) metaSet(key string, val uint64) <span class="cov8" title="1">{
         err := fsm.txn.Insert(`meta`, metaValue{key, val})
         if err != nil </span><span class="cov0" title="0">{
                 panic(err)</span>
@@ -1764,7 +1750,7 @@ func (f *fsmStateRadix) Save(w io.Writer) error <span class="cov8" title="1">{
         <span class="cov8" title="1">return nil</span>
 }
 
-func (f *fsmStateRadix) recover(r io.Reader) (err error) <span class="cov0" title="0">{
+func (f *fsmStateRadix) recover(r io.Reader) (err error) <span class="cov8" title="1">{
         fsm := f.withTxn(true)
         defer fsm.commit()
         decoder := json.NewDecoder(r)
@@ -1772,32 +1758,32 @@ func (f *fsmStateRadix) recover(r io.Reader) (err error) <span class="cov0" titl
         if err := decoder.Decode(&amp;header); err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
-        <span class="cov0" title="0">fsm.metaSet(`index`, header.Index)
+        <span class="cov8" title="1">fsm.metaSet(`index`, header.Index)
         fsm.metaSet(`shardID`, header.ShardID)
         fsm.metaSet(`replicaID`, header.ReplicaID)
         var i uint64
-        for i = 0; i &lt; header.Hosts; i++ </span><span class="cov0" title="0">{
+        for i = 0; i &lt; header.Hosts; i++ </span><span class="cov8" title="1">{
                 var h Host
                 if err = decoder.Decode(&amp;h); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("parse host: %w", err)
                 }</span>
-                <span class="cov0" title="0">fsm.hostPut(h)</span>
+                <span class="cov8" title="1">fsm.hostPut(h)</span>
         }
-        <span class="cov0" title="0">for i = 0; i &lt; header.Shards; i++ </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">for i = 0; i &lt; header.Shards; i++ </span><span class="cov8" title="1">{
                 var s Shard
                 if err = decoder.Decode(&amp;s); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("parse shard: %w", err)
                 }</span>
-                <span class="cov0" title="0">fsm.shardPut(s)</span>
+                <span class="cov8" title="1">fsm.shardPut(s)</span>
         }
-        <span class="cov0" title="0">for i = 0; i &lt; header.Replicas; i++ </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">for i = 0; i &lt; header.Replicas; i++ </span><span class="cov8" title="1">{
                 var r Replica
                 if err = decoder.Decode(&amp;r); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("parse replica: %w", err)
                 }</span>
-                <span class="cov0" title="0">fsm.replicaPut(r)</span>
+                <span class="cov8" title="1">fsm.replicaPut(r)</span>
         }
-        <span class="cov0" title="0">return nil</span>
+        <span class="cov8" title="1">return nil</span>
 }
 </pre>
 		
@@ -2054,7 +2040,7 @@ type grpcClientPoolEntry struct {
         conn   *grpc.ClientConn
 }
 
-func grpcClientPoolEvictFunc(addr string, e grpcClientPoolEntry) <span class="cov8" title="1">{
+func grpcClientPoolEvictFunc(addr string, e grpcClientPoolEntry) <span class="cov0" title="0">{
         e.conn.Close()
 }</span>
 
@@ -2088,7 +2074,7 @@ func (c *grpcClientPool) remove(addr string) bool <span class="cov0" title="0">{
         return c.clients.Remove(addr)
 }</span>
 
-func (c *grpcClientPool) Close() <span class="cov8" title="1">{
+func (c *grpcClientPool) Close() <span class="cov0" title="0">{
         c.clients.Purge()
 }</span>
 </pre>
@@ -2257,8 +2243,8 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         <span class="cov8" title="1">return err</span>
 }
 
-func (s *grpcServer) Stop() <span class="cov0" title="0">{
-        if s.server != nil </span><span class="cov0" title="0">{
+func (s *grpcServer) Stop() <span class="cov8" title="1">{
+        if s.server != nil </span><span class="cov8" title="1">{
                 s.server.GracefulStop()
         }</span>
 }
@@ -3439,7 +3425,7 @@ func (c *zongziClient) Members(ctx context.Context, in *MembersRequest, opts ...
 func (c *zongziClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.CallOption) (*JoinResponse, error) <span class="cov8" title="1">{
         out := new(JoinResponse)
         err := c.cc.Invoke(ctx, "/Zongzi/Join", in, out, opts...)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
@@ -3812,7 +3798,7 @@ func (shim *persistentStateMachineShim) Sync() error <span class="cov8" title="1
         return shim.sm.Sync()
 }</span>
 
-func (shim *persistentStateMachineShim) Close() error <span class="cov0" title="0">{
+func (shim *persistentStateMachineShim) Close() error <span class="cov8" title="1">{
         return shim.sm.Close()
 }</span>
 </pre>
@@ -3987,11 +3973,11 @@ func (shim *stateMachineShim) SaveSnapshot(cursor any, w io.Writer, c SnapshotFi
         return shim.sm.SaveSnapshot(cursor, w, c, close)
 }</span>
 
-func (shim *stateMachineShim) RecoverFromSnapshot(r io.Reader, f []SnapshotFile, close &lt;-chan struct{}) error <span class="cov0" title="0">{
+func (shim *stateMachineShim) RecoverFromSnapshot(r io.Reader, f []SnapshotFile, close &lt;-chan struct{}) error <span class="cov8" title="1">{
         return shim.sm.RecoverFromSnapshot(r, f, close)
 }</span>
 
-func (shim *stateMachineShim) Close() error <span class="cov0" title="0">{
+func (shim *stateMachineShim) Close() error <span class="cov8" title="1">{
         return shim.sm.Close()
 }</span>
 </pre>
@@ -4081,12 +4067,12 @@ const (
 )
 
 const (
-        AgentStatus_Active       = AgentStatus("active")
         AgentStatus_Initializing = AgentStatus("initializing")
         AgentStatus_Joining      = AgentStatus("joining")
         AgentStatus_Pending      = AgentStatus("pending")
         AgentStatus_Ready        = AgentStatus("ready")
         AgentStatus_Rejoining    = AgentStatus("rejoining")
+        AgentStatus_Stopped      = AgentStatus("stopped")
 
         HostStatus_Active     = HostStatus("active")
         HostStatus_Gone       = HostStatus("gone")
@@ -4268,22 +4254,6 @@ func SetLogLevelProduction() <span class="cov0" title="0">{
         SetLogLevel(logger.WARNING)
         logger.GetLogger("gossip").SetLevel(logger.ERROR)
 }</span>
-
-type compositeRaftEventListener struct {
-        listeners []raftio.IRaftEventListener
-}
-
-func newCompositeRaftEventListener(listeners ...raftio.IRaftEventListener) raftio.IRaftEventListener <span class="cov8" title="1">{
-        return &amp;compositeRaftEventListener{listeners}
-}</span>
-
-func (c *compositeRaftEventListener) LeaderUpdated(info LeaderInfo) <span class="cov8" title="1">{
-        for _, listener := range c.listeners </span><span class="cov8" title="1">{
-                if listener != nil </span><span class="cov8" title="1">{
-                        listener.LeaderUpdated(info)
-                }</span>
-        }
-}
 
 func parseUint64(s string) (uint64, error) <span class="cov0" title="0">{
         i, err := strconv.Atoi(s)
