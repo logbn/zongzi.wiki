@@ -55,29 +55,29 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (80.3%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (80.4%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/controller.go (82.8%)</option>
+				<option value="file2">github.com/logbn/zongzi/controller.go (85.4%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (51.3%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (54.0%)</option>
 				
-				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (69.7%)</option>
+				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (73.0%)</option>
 				
-				<option value="file5">github.com/logbn/zongzi/fsm_types.go (55.6%)</option>
+				<option value="file5">github.com/logbn/zongzi/fsm_types.go (61.9%)</option>
 				
 				<option value="file6">github.com/logbn/zongzi/grpc_client_err.go (0.0%)</option>
 				
 				<option value="file7">github.com/logbn/zongzi/grpc_client_pool.go (87.5%)</option>
 				
-				<option value="file8">github.com/logbn/zongzi/grpc_server.go (51.3%)</option>
+				<option value="file8">github.com/logbn/zongzi/grpc_server.go (53.2%)</option>
 				
 				<option value="file9">github.com/logbn/zongzi/host_client.go (0.0%)</option>
 				
-				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (39.9%)</option>
+				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (40.3%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (41.1%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (43.4%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/persistent_state_machine.go (40.0%)</option>
 				
@@ -85,7 +85,7 @@
 				
 				<option value="file14">github.com/logbn/zongzi/state_machine.go (61.1%)</option>
 				
-				<option value="file15">github.com/logbn/zongzi/util.go (35.7%)</option>
+				<option value="file15">github.com/logbn/zongzi/util.go (34.7%)</option>
 				
 				</select>
 			</div>
@@ -217,15 +217,8 @@ func (a *Agent) Start() (err error) <span class="cov8" title="1">{
         }</span>
         <span class="cov8" title="1">a.log.Infof(`Started host "%s"`, a.HostID())
         // Find prime replicaID
-        nhInfo := a.host.GetNodeHostInfo(dragonboat.NodeHostInfoOption{false})
-        a.log.Debugf(`Get node host info: %+v`, nhInfo)
-        for _, info := range nhInfo.LogInfo </span><span class="cov0" title="0">{
-                if info.ShardID == a.replicaConfig.ShardID </span><span class="cov0" title="0">{
-                        a.replicaConfig.ReplicaID = info.ReplicaID
-                        break</span>
-                }
-        }
-        <span class="cov8" title="1">existing := a.replicaConfig.ReplicaID &gt; 0
+        a.replicaConfig.ReplicaID = a.findLocalReplicaID(a.replicaConfig.ShardID)
+        existing := a.replicaConfig.ReplicaID &gt; 0
         a.replicaConfig.IsNonVoting = !sliceContains(a.peers, a.advertiseAddress)
         // Resolve prime member replicaIDs
         a.members, init, err = a.resolvePrimeMembership()
@@ -410,7 +403,7 @@ func (a *Agent) GetReplicaClient(replicaID uint64) (c *ReplicaClient) <span clas
                 if !ok </span><span class="cov0" title="0">{
                         return
                 }</span>
-                <span class="cov8" title="1">a.log.Debugf(`New replica client %s, %+v, %+v`, a.HostID(), replica, host)
+                <span class="cov8" title="1">a.log.Debugf(`[%05d:%05d] New replica client %s isNonVoting: %v`, replica.ShardID, replica.ID, replica.HostID, replica.IsNonVoting)
                 c = newReplicaClient(replica, host, a)</span>
         })
         <span class="cov8" title="1">return</span>
@@ -577,16 +570,10 @@ func (a *Agent) startPrimeReplica(members map[uint64]string, join bool) (err err
 // joinPrimeShard requests host be added to prime shard
 func (a *Agent) joinPrimeShard() (replicaID uint64, err error) <span class="cov8" title="1">{
         a.log.Debugf("Joining prime shard")
-        reg, _ := a.host.GetNodeHostRegistry()
         var res *internal.JoinResponse
         for _, peerApiAddr := range a.peers </span><span class="cov8" title="1">{
-                sv, ok := reg.GetShardInfo(a.replicaConfig.ShardID)
-                if !ok </span><span class="cov0" title="0">{
-                        continue</span>
-                }
-                <span class="cov8" title="1">res, err = a.grpcClientPool.get(peerApiAddr).Join(raftCtx(), &amp;internal.JoinRequest{
+                res, err = a.grpcClientPool.get(peerApiAddr).Join(raftCtx(), &amp;internal.JoinRequest{
                         HostId:      a.HostID(),
-                        Index:       sv.ConfigChangeIndex,
                         IsNonVoting: a.replicaConfig.IsNonVoting,
                 })
                 if res != nil &amp;&amp; res.Value &gt; 0 </span><span class="cov8" title="1">{
@@ -632,7 +619,7 @@ func (a *Agent) readIndex(shardID uint64) (err error) <span class="cov8" title="
                 }
                 <span class="cov8" title="1">res := &lt;-rs.ResultC()
                 if !res.Completed() </span><span class="cov8" title="1">{
-                        a.log.Infof(`[%05x:%05x]  Waiting for other nodes`, a.replicaConfig.ReplicaID, shardID)
+                        a.log.Infof(`[%05x:%05x]  Waiting for other nodes`, shardID, a.replicaConfig.ReplicaID)
                         rs.Release()
                         a.clock.Sleep(waitPeriod)
                         continue</span>
@@ -643,7 +630,7 @@ func (a *Agent) readIndex(shardID uint64) (err error) <span class="cov8" title="
         <span class="cov8" title="1">return</span>
 }
 
-func (a *Agent) addReplica(hostID string, shardID uint64, isNonVoting bool) (replicaID uint64, err error) <span class="cov8" title="1">{
+func (a *Agent) joinPrimeReplica(hostID string, shardID uint64, isNonVoting bool) (replicaID uint64, err error) <span class="cov8" title="1">{
         var ok bool
         var host Host
         var written bool
@@ -674,19 +661,29 @@ func (a *Agent) addReplica(hostID string, shardID uint64, isNonVoting bool) (rep
                         return
                 }</span>
         }
-        <span class="cov8" title="1">m, err := a.host.SyncGetShardMembership(raftCtx(), shardID)
-        if err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">return a.joinShardReplica(hostID, shardID, replicaID, isNonVoting)</span>
+}
+
+func (a *Agent) joinShardReplica(hostID string, shardID, replicaID uint64, isNonVoting bool) (res uint64, err error) <span class="cov8" title="1">{
+        m, err := a.host.SyncGetShardMembership(raftCtx(), shardID)
+        if err != nil </span><span class="cov8" title="1">{
                 return
         }</span>
         <span class="cov8" title="1">if isNonVoting </span><span class="cov8" title="1">{
-                err = a.host.SyncRequestAddNonVoting(raftCtx(), shardID, replicaID, hostID, m.ConfigChangeID)
-        }</span> else<span class="cov0" title="0"> {
-                err = a.host.SyncRequestAddReplica(raftCtx(), shardID, replicaID, hostID, m.ConfigChangeID)
-        }</span>
+                if _, ok := m.NonVotings[replicaID]; ok </span><span class="cov0" title="0">{
+                        return replicaID, nil
+                }</span>
+                <span class="cov8" title="1">err = a.host.SyncRequestAddNonVoting(raftCtx(), shardID, replicaID, hostID, m.ConfigChangeID)</span>
+        } else<span class="cov0" title="0"> {
+                if _, ok := m.Nodes[replicaID]; ok </span><span class="cov0" title="0">{
+                        return replicaID, nil
+                }</span>
+                <span class="cov0" title="0">err = a.host.SyncRequestAddReplica(raftCtx(), shardID, replicaID, hostID, m.ConfigChangeID)</span>
+        }
         <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
                 return
         }</span>
-        <span class="cov8" title="1">return</span>
+        <span class="cov8" title="1">return replicaID, nil</span>
 }
 
 func (a *Agent) parseMeta(nhid string) (meta []byte, apiAddr string, err error) <span class="cov8" title="1">{
@@ -778,6 +775,17 @@ func (a *Agent) primeAddReplica(nhid string, isNonVoting bool) (id uint64, err e
         }</span>
         <span class="cov8" title="1">return</span>
 }
+
+// primeAddReplica proposes addition of replica metadata to the prime shard state
+func (a *Agent) findLocalReplicaID(shardID uint64) (id uint64) <span class="cov8" title="1">{
+        nhInfo := a.host.GetNodeHostInfo(dragonboat.NodeHostInfoOption{false})
+        for _, info := range nhInfo.LogInfo </span><span class="cov0" title="0">{
+                if info.ShardID == shardID </span><span class="cov0" title="0">{
+                        return info.ReplicaID
+                }</span>
+        }
+        <span class="cov8" title="1">return</span>
+}
 </pre>
 		
 		<pre class="file" id="file1" style="display: none">package zongzi
@@ -859,11 +867,12 @@ import (
         "sync"
         "time"
 
-        "github.com/lni/dragonboat/v4"
+        "github.com/logbn/zongzi/internal"
 )
 
 type controller struct {
         agent  *Agent
+        ctx    context.Context
         cancel context.CancelFunc
         mutex  sync.RWMutex
         leader bool
@@ -891,7 +900,7 @@ func (c *controller) Start() (err error) <span class="cov8" title="1">{
                         case &lt;-ctx.Done():<span class="cov0" title="0">
                                 return</span>
                         }
-                        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
                                 c.agent.log.Errorf("controller: %v", err)
                         }</span>
                 }
@@ -899,27 +908,20 @@ func (c *controller) Start() (err error) <span class="cov8" title="1">{
         <span class="cov8" title="1">return</span>
 }
 
-type controllerStartReplicaParams struct {
-        shardMembers map[uint64]string
-        shardType    string
-        shardID      uint64
-        replicaID    uint64
-        index        uint64
-}
-
 func (c *controller) tick() (err error) <span class="cov8" title="1">{
         c.mutex.Lock()
         defer c.mutex.Unlock()
         var (
-                found   = map[uint64]bool{}
-                nhid    = c.agent.host.ID()
-                toStart = []controllerStartReplicaParams{}
+                found = map[uint64]bool{}
+                nhid  = c.agent.host.ID()
         )
         var ok bool
         var host Host
-        hostInfo := c.agent.host.GetNodeHostInfo(dragonboat.NodeHostInfoOption{})
+        hostInfo := c.agent.host.GetNodeHostInfo(nodeHostInfoOption{})
         var index uint64
+        var hadErr bool
         c.agent.Read(func(state State) </span><span class="cov8" title="1">{
+                hadErr = false
                 index = state.Index()
                 host, ok = state.HostGet(nhid)
                 if !ok </span><span class="cov0" title="0">{
@@ -941,7 +943,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else <span class="cov0" title="0">{
@@ -949,63 +951,114 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                         }</span>
                 }
                 <span class="cov8" title="1">for id, ok := range found </span><span class="cov8" title="1">{
+                        hadErr = hadErr || err != nil
                         if ok </span><span class="cov8" title="1">{
                                 continue</span>
                         }
                         <span class="cov8" title="1">replica, _ := state.ReplicaGet(id)
-                        if replica.Status == ReplicaStatus_New </span><span class="cov8" title="1">{
-                                if replica.ShardID == 0 </span><span class="cov0" title="0">{
-                                        continue</span>
+                        if replica.ShardID == 0 </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">shard, ok := state.ShardGet(replica.ShardID)
+                        if !ok </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">members := map[uint64]string{}
+                        state.ReplicaIterateByShardID(shard.ID, func(r Replica) bool </span><span class="cov8" title="1">{
+                                if !r.IsNonVoting &amp;&amp; !r.IsWitness </span><span class="cov8" title="1">{
+                                        members[r.ID] = r.HostID
+                                }</span>
+                                <span class="cov8" title="1">return true</span>
+                        })
+                        <span class="cov8" title="1">item, ok := c.agent.shardTypes[shard.Type]
+                        if !ok </span><span class="cov0" title="0">{
+                                err = fmt.Errorf("Shard name not found in registry: %s", shard.Type)
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">item.Config.ShardID = shard.ID
+                        item.Config.ReplicaID = replica.ID
+                        item.Config.IsNonVoting = replica.IsNonVoting
+                        c.agent.log.Debugf("[%05d:%05d] Controller: Starting replica: %s", shard.ID, replica.ID, shard.Type)
+                        if item.StateMachineFactory != nil </span><span class="cov8" title="1">{
+                                shim := stateMachineFactoryShim(item.StateMachineFactory)
+                                switch replica.Status </span>{
+                                case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
+                                        err = c.agent.host.StartConcurrentReplica(members, false, shim, item.Config)</span>
+                                case ReplicaStatus_Joining:<span class="cov8" title="1">
+                                        res := c.requestShardJoin(members, shard.ID, replica.ID, replica.IsNonVoting)
+                                        if res == 0 </span><span class="cov0" title="0">{
+                                                err = fmt.Errorf(`[%05d:%05d] Unable to join shard`, shard.ID, replica.ID)
+                                                break</span>
+                                        }
+                                        <span class="cov8" title="1">err = c.agent.host.StartConcurrentReplica(nil, true, shim, item.Config)</span>
+                                case ReplicaStatus_Active:<span class="cov0" title="0">
+                                        err = c.agent.host.StartConcurrentReplica(nil, false, shim, item.Config)</span>
                                 }
-                                <span class="cov8" title="1">shard, ok := state.ShardGet(replica.ShardID)
-                                if !ok </span><span class="cov0" title="0">{
-                                        continue</span>
+                        } else<span class="cov8" title="1"> {
+                                shim := persistentStateMachineFactoryShim(item.PersistentStateMachineFactory)
+                                switch replica.Status </span>{
+                                case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
+                                        err = c.agent.host.StartOnDiskReplica(members, false, shim, item.Config)</span>
+                                case ReplicaStatus_Joining:<span class="cov8" title="1">
+                                        res := c.requestShardJoin(members, shard.ID, replica.ID, replica.IsNonVoting)
+                                        if res == 0 </span><span class="cov8" title="1">{
+                                                err = fmt.Errorf(`[%05d:%05d] Unable to join shard`, shard.ID, replica.ID)
+                                                break</span>
+                                        }
+                                        <span class="cov8" title="1">err = c.agent.host.StartOnDiskReplica(nil, true, shim, item.Config)</span>
+                                case ReplicaStatus_Active:<span class="cov0" title="0">
+                                        err = c.agent.host.StartOnDiskReplica(nil, false, shim, item.Config)</span>
                                 }
-                                <span class="cov8" title="1">members := map[uint64]string{}
-                                state.ReplicaIterateByShardID(shard.ID, func(r Replica) bool </span><span class="cov8" title="1">{
-                                        if !r.IsNonVoting &amp;&amp; !r.IsWitness </span><span class="cov8" title="1">{
-                                                members[r.ID] = r.HostID
-                                        }</span>
-                                        <span class="cov8" title="1">return true</span>
-                                })
-                                <span class="cov8" title="1">toStart = append(toStart, controllerStartReplicaParams{
-                                        index:        host.Updated,
-                                        replicaID:    replica.ID,
-                                        shardID:      shard.ID,
-                                        shardType:    shard.Type,
-                                        shardMembers: members,
-                                })</span>
+                        }
+                        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                                err = fmt.Errorf("Failed to start replica: %w", err)
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">var res Result
+                        res, err = c.agent.primePropose(newCmdReplicaUpdateStatus(replica.ID, ReplicaStatus_Active))
+                        if err != nil || res.Value != 1 </span><span class="cov0" title="0">{
+                                err = fmt.Errorf("Failed to update replica status: %w", err)
+                                continue</span>
                         }
                 }
         }, true)
-        <span class="cov8" title="1">for _, params := range toStart </span><span class="cov8" title="1">{
-                item, ok := c.agent.shardTypes[params.shardType]
-                if !ok </span><span class="cov0" title="0">{
-                        err = fmt.Errorf("Shard name not found in registry: %s", params.shardType)
-                        break</span>
+        <span class="cov8" title="1">if err == nil &amp;&amp; !hadErr </span><span class="cov8" title="1">{
+                c.index = index
+        }</span>
+        <span class="cov8" title="1">return</span>
+}
+
+// requestShardJoin requests host replica be added to a shard
+func (c *controller) requestShardJoin(members map[uint64]string, shardID, replicaID uint64, isNonVoting bool) (v uint64) <span class="cov8" title="1">{
+        c.agent.log.Debugf("[%05d:%05d] Joining shard (isNonVoting: %v)", shardID, replicaID, isNonVoting)
+        var res *internal.ShardJoinResponse
+        var host Host
+        var ok bool
+        var err error
+        for _, hostID := range members </span><span class="cov8" title="1">{
+                c.agent.Read(func(s State) </span><span class="cov8" title="1">{
+                        host, ok = s.HostGet(hostID)
+                }</span>)
+                <span class="cov8" title="1">if !ok </span><span class="cov0" title="0">{
+                        c.agent.log.Warningf(`Host not found %s`, hostID)
+                        continue</span>
                 }
-                <span class="cov8" title="1">item.Config.ShardID = params.shardID
-                item.Config.ReplicaID = params.replicaID
-                if item.StateMachineFactory != nil </span><span class="cov8" title="1">{
-                        shim := stateMachineFactoryShim(item.StateMachineFactory)
-                        err = c.agent.host.StartConcurrentReplica(params.shardMembers, false, shim, item.Config)
-                }</span> else<span class="cov8" title="1"> {
-                        shim := persistentStateMachineFactoryShim(item.PersistentStateMachineFactory)
-                        err = c.agent.host.StartOnDiskReplica(params.shardMembers, false, shim, item.Config)
-                }</span>
-                <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
-                        err = fmt.Errorf("Failed to start replica: %w", err)
-                        break</span>
-                }
-                <span class="cov8" title="1">var res Result
-                res, err = c.agent.primePropose(newCmdReplicaUpdateStatus(params.replicaID, ReplicaStatus_Active))
-                if err != nil || res.Value != 1 </span><span class="cov0" title="0">{
-                        err = fmt.Errorf("Failed to update replica status: %w", err)
+                <span class="cov8" title="1">res, err = c.agent.grpcClientPool.get(host.ApiAddress).ShardJoin(raftCtx(), &amp;internal.ShardJoinRequest{
+                        HostId:      c.agent.HostID(),
+                        ShardId:     shardID,
+                        ReplicaId:   replicaID,
+                        IsNonVoting: isNonVoting,
+                })
+                if res != nil &amp;&amp; res.Value &gt; 0 </span><span class="cov8" title="1">{
+                        replicaID = res.Value
                         break</span>
                 }
         }
-        <span class="cov8" title="1">if err == nil </span><span class="cov8" title="1">{
-                c.index = index
+        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                c.agent.log.Warningf(`Unable to join shard: %v`, err)
+        }</span>
+        <span class="cov8" title="1">if res != nil </span><span class="cov8" title="1">{
+                v = res.Value
         }</span>
         <span class="cov8" title="1">return</span>
 }
@@ -1116,7 +1169,11 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                                 cmd.Host.Created = entry.Index
                         }</span>
                         <span class="cov8" title="1">cmd.Host.Updated = entry.Index
-                        state.hostPut(cmd.Host)
+                        state.ReplicaIterateByHostID(cmd.Host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
+                                state.shardTouch(r.ShardID, entry.Index)
+                                return true
+                        }</span>)
+                        <span class="cov8" title="1">state.hostPut(cmd.Host)
                         entry.Result.Value = 1</span>
                 // Delete
                 case command_action_del:<span class="cov0" title="0">
@@ -1189,8 +1246,14 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         cmd.Replica.ID = state.replicaIncr()
                         cmd.Replica.Created = entry.Index
                         cmd.Replica.Updated = entry.Index
-                        state.replicaPut(cmd.Replica)
+                        if !cmd.Replica.IsNonVoting &amp;&amp; len(state.ShardMembers(cmd.Replica.ShardID)) &lt; 3 </span><span class="cov8" title="1">{
+                                cmd.Replica.Status = ReplicaStatus_Bootstrapping
+                        }</span> else<span class="cov8" title="1"> {
+                                cmd.Replica.Status = ReplicaStatus_Joining
+                        }</span>
+                        <span class="cov8" title="1">state.replicaPut(cmd.Replica)
                         state.hostTouch(cmd.Replica.HostID, entry.Index)
+                        state.shardTouch(cmd.Replica.ShardID, entry.Index)
                         entry.Result.Value = cmd.Replica.ID</span>
                 // Status Update
                 case command_action_status_update:<span class="cov8" title="1">
@@ -1201,6 +1264,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         }
                         <span class="cov8" title="1">replica.Status = cmd.Replica.Status
                         state.replicaPut(replica)
+                        state.shardTouch(replica.ShardID, entry.Index)
                         entry.Result.Value = 1</span>
                 // Put
                 case command_action_put:<span class="cov0" title="0">
@@ -1213,6 +1277,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         <span class="cov0" title="0">cmd.Replica.Updated = entry.Index
                         state.replicaPut(cmd.Replica)
                         state.hostTouch(cmd.Replica.HostID, entry.Index)
+                        state.shardTouch(cmd.Replica.ShardID, entry.Index)
                         entry.Result.Value = 1</span>
                 // Delete
                 case command_action_del:<span class="cov0" title="0">
@@ -1284,6 +1349,7 @@ type State interface {
         HostIterate(fn func(h Host) bool)
         ShardGet(id uint64) (s Shard, ok bool)
         ShardIterate(fn func(s Shard) bool)
+        ShardMembers(id uint64) map[uint64]string
         ReplicaGet(id uint64) (r Replica, ok bool)
         ReplicaIterate(fn func(r Replica) bool)
         ReplicaIterateByHostID(hostID string, fn func(r Replica) bool)
@@ -1452,8 +1518,8 @@ func (fsm *fsmStateRadix) shardDelete(s Shard) <span class="cov0" title="0">{
         fsm.txn.Delete(`shard`, s)
 }</span>
 
-func (fsm *fsmStateRadix) shardTouch(id, index uint64) <span class="cov0" title="0">{
-        if s, ok := fsm.ShardGet(id); ok </span><span class="cov0" title="0">{
+func (fsm *fsmStateRadix) shardTouch(id, index uint64) <span class="cov8" title="1">{
+        if s, ok := fsm.ShardGet(id); ok </span><span class="cov8" title="1">{
                 s.Updated = index
                 fsm.shardPut(s)
         }</span>
@@ -1477,6 +1543,17 @@ func (fsm *fsmStateRadix) ShardIterate(fn func(s Shard) bool) <span class="cov8"
                         break</span>
                 }
         }
+}
+
+func (fsm *fsmStateRadix) ShardMembers(id uint64) map[uint64]string <span class="cov8" title="1">{
+        members := map[uint64]string{}
+        fsm.ReplicaIterateByShardID(id, func(r Replica) bool </span><span class="cov8" title="1">{
+                if !r.IsNonVoting </span><span class="cov8" title="1">{
+                        members[r.ID] = r.HostID
+                }</span>
+                <span class="cov8" title="1">return true</span>
+        })
+        <span class="cov8" title="1">return members</span>
 }
 
 func (fsm *fsmStateRadix) ReplicaGet(id uint64) (r Replica, ok bool) <span class="cov8" title="1">{
@@ -1770,17 +1847,21 @@ func newCmdShardDel(shardID uint64) (b []byte) <span class="cov0" title="0">{
 }</span>
 
 func newCmdReplicaPost(nhid string, shardID uint64, isNonVoting bool) (b []byte) <span class="cov8" title="1">{
-        b, _ = json.Marshal(commandReplica{command{
-                Action: command_action_post,
-                Type:   command_type_replica,
-        }, Replica{
+        r := Replica{
                 HostID:      nhid,
                 IsNonVoting: isNonVoting,
                 ShardID:     shardID,
                 Status:      ReplicaStatus_New,
-        }})
-        return
-}</span>
+        }
+        if isNonVoting </span><span class="cov8" title="1">{
+                r.Status = ReplicaStatus_Joining
+        }</span>
+        <span class="cov8" title="1">b, _ = json.Marshal(commandReplica{command{
+                Action: command_action_post,
+                Type:   command_type_replica,
+        }, r})
+        return</span>
+}
 
 func newCmdReplicaPut(nhid string, shardID, replicaID uint64, isNonVoting bool) (b []byte) <span class="cov0" title="0">{
         b, _ = json.Marshal(commandReplica{command{
@@ -1848,6 +1929,10 @@ func (c *grpcClientErr) Members(ctx context.Context, in *internal.MembersRequest
 }</span>
 
 func (c *grpcClientErr) Join(ctx context.Context, in *internal.JoinRequest, opts ...grpc.CallOption) (*internal.JoinResponse, error) <span class="cov0" title="0">{
+        return nil, c.err
+}</span>
+
+func (c *grpcClientErr) ShardJoin(ctx context.Context, in *internal.ShardJoinRequest, opts ...grpc.CallOption) (*internal.ShardJoinResponse, error) <span class="cov0" title="0">{
         return nil, c.err
 }</span>
 
@@ -1971,7 +2056,14 @@ func (s *grpcServer) Members(ctx context.Context, req *internal.MembersRequest) 
 func (s *grpcServer) Join(ctx context.Context, req *internal.JoinRequest) (res *internal.JoinResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
         res = &amp;internal.JoinResponse{}
-        res.Value, err = s.agent.addReplica(req.HostId, s.agent.replicaConfig.ShardID, req.IsNonVoting)
+        res.Value, err = s.agent.joinPrimeReplica(req.HostId, s.agent.replicaConfig.ShardID, req.IsNonVoting)
+        return
+}</span>
+
+func (s *grpcServer) ShardJoin(ctx context.Context, req *internal.ShardJoinRequest) (res *internal.ShardJoinResponse, err error) <span class="cov8" title="1">{
+        // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
+        res = &amp;internal.ShardJoinResponse{}
+        res.Value, err = s.agent.joinShardReplica(req.HostId, req.ShardId, req.ReplicaId, req.IsNonVoting)
         return
 }</span>
 
@@ -2043,10 +2135,10 @@ func (s *grpcServer) Query(ctx context.Context, req *internal.Request) (res *int
         }</span> else<span class="cov0" title="0"> {
                 r, err = s.agent.host.StaleRead(req.ShardId, query)
         }</span>
-        <span class="cov0" title="0">if r != nil </span><span class="cov0" title="0">{
-                res.Value = r.(*Result).Value
-                res.Data = r.(*Result).Data
-                releaseResult(r.(*Result))
+        <span class="cov0" title="0">if result, ok := r.(*Result); ok &amp;&amp; result != nil </span><span class="cov0" title="0">{
+                res.Value = result.Value
+                res.Data = result.Data
+                releaseResult(result)
         }</span>
         <span class="cov0" title="0">return</span>
 }
@@ -2117,7 +2209,7 @@ func (c *HostClient) Ping(ctx context.Context) (err error) <span class="cov0" ti
 		
 		<pre class="file" id="file10" style="display: none">// Code generated by protoc-gen-go. DO NOT EDIT.
 // versions:
-//         protoc-gen-go v1.26.0
+//         protoc-gen-go v1.28.1
 //         protoc        v3.6.1
 // source: zongzi.proto
 
@@ -2481,10 +2573,8 @@ type JoinRequest struct {
         sizeCache     protoimpl.SizeCache
         unknownFields protoimpl.UnknownFields
 
-        Index       uint64 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
-        ReplicaId   uint64 `protobuf:"varint,2,opt,name=replica_id,json=replicaId,proto3" json:"replica_id,omitempty"`
-        HostId      string `protobuf:"bytes,3,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-        IsNonVoting bool   `protobuf:"varint,4,opt,name=is_non_voting,json=isNonVoting,proto3" json:"is_non_voting,omitempty"`
+        HostId      string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+        IsNonVoting bool   `protobuf:"varint,2,opt,name=is_non_voting,json=isNonVoting,proto3" json:"is_non_voting,omitempty"`
 }
 
 func (x *JoinRequest) Reset() <span class="cov8" title="1">{
@@ -2518,20 +2608,6 @@ func (x *JoinRequest) ProtoReflect() protoreflect.Message <span class="cov8" tit
 func (*JoinRequest) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
         return file_zongzi_proto_rawDescGZIP(), []int{8}
 }</span>
-
-func (x *JoinRequest) GetIndex() uint64 <span class="cov0" title="0">{
-        if x != nil </span><span class="cov0" title="0">{
-                return x.Index
-        }</span>
-        <span class="cov0" title="0">return 0</span>
-}
-
-func (x *JoinRequest) GetReplicaId() uint64 <span class="cov0" title="0">{
-        if x != nil </span><span class="cov0" title="0">{
-                return x.ReplicaId
-        }</span>
-        <span class="cov0" title="0">return 0</span>
-}
 
 func (x *JoinRequest) GetHostId() string <span class="cov0" title="0">{
         if x != nil </span><span class="cov0" title="0">{
@@ -2602,6 +2678,132 @@ func (x *JoinResponse) GetError() string <span class="cov0" title="0">{
         <span class="cov0" title="0">return ""</span>
 }
 
+type ShardJoinRequest struct {
+        state         protoimpl.MessageState
+        sizeCache     protoimpl.SizeCache
+        unknownFields protoimpl.UnknownFields
+
+        HostId      string `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+        ShardId     uint64 `protobuf:"varint,2,opt,name=shard_id,json=shardId,proto3" json:"shard_id,omitempty"`
+        ReplicaId   uint64 `protobuf:"varint,3,opt,name=replica_id,json=replicaId,proto3" json:"replica_id,omitempty"`
+        IsNonVoting bool   `protobuf:"varint,4,opt,name=is_non_voting,json=isNonVoting,proto3" json:"is_non_voting,omitempty"`
+}
+
+func (x *ShardJoinRequest) Reset() <span class="cov8" title="1">{
+        *x = ShardJoinRequest{}
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[10]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
+
+func (x *ShardJoinRequest) String() string <span class="cov0" title="0">{
+        return protoimpl.X.MessageStringOf(x)
+}</span>
+
+func (*ShardJoinRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
+
+func (x *ShardJoinRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
+        mi := &amp;file_zongzi_proto_msgTypes[10]
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
+                        ms.StoreMessageInfo(mi)
+                }</span>
+                <span class="cov8" title="1">return ms</span>
+        }
+        <span class="cov0" title="0">return mi.MessageOf(x)</span>
+}
+
+// Deprecated: Use ShardJoinRequest.ProtoReflect.Descriptor instead.
+func (*ShardJoinRequest) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
+        return file_zongzi_proto_rawDescGZIP(), []int{10}
+}</span>
+
+func (x *ShardJoinRequest) GetHostId() string <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.HostId
+        }</span>
+        <span class="cov0" title="0">return ""</span>
+}
+
+func (x *ShardJoinRequest) GetShardId() uint64 <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.ShardId
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+func (x *ShardJoinRequest) GetReplicaId() uint64 <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.ReplicaId
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+func (x *ShardJoinRequest) GetIsNonVoting() bool <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.IsNonVoting
+        }</span>
+        <span class="cov0" title="0">return false</span>
+}
+
+type ShardJoinResponse struct {
+        state         protoimpl.MessageState
+        sizeCache     protoimpl.SizeCache
+        unknownFields protoimpl.UnknownFields
+
+        Value uint64 `protobuf:"varint,1,opt,name=value,proto3" json:"value,omitempty"`
+        Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+}
+
+func (x *ShardJoinResponse) Reset() <span class="cov8" title="1">{
+        *x = ShardJoinResponse{}
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[11]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
+
+func (x *ShardJoinResponse) String() string <span class="cov0" title="0">{
+        return protoimpl.X.MessageStringOf(x)
+}</span>
+
+func (*ShardJoinResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
+
+func (x *ShardJoinResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
+        mi := &amp;file_zongzi_proto_msgTypes[11]
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
+                        ms.StoreMessageInfo(mi)
+                }</span>
+                <span class="cov8" title="1">return ms</span>
+        }
+        <span class="cov0" title="0">return mi.MessageOf(x)</span>
+}
+
+// Deprecated: Use ShardJoinResponse.ProtoReflect.Descriptor instead.
+func (*ShardJoinResponse) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
+        return file_zongzi_proto_rawDescGZIP(), []int{11}
+}</span>
+
+func (x *ShardJoinResponse) GetValue() uint64 <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.Value
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+func (x *ShardJoinResponse) GetError() string <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.Error
+        }</span>
+        <span class="cov0" title="0">return ""</span>
+}
+
 type Request struct {
         state         protoimpl.MessageState
         sizeCache     protoimpl.SizeCache
@@ -2615,7 +2817,7 @@ type Request struct {
 func (x *Request) Reset() <span class="cov8" title="1">{
         *x = Request{}
         if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
-                mi := &amp;file_zongzi_proto_msgTypes[10]
+                mi := &amp;file_zongzi_proto_msgTypes[12]
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 ms.StoreMessageInfo(mi)
         }</span>
@@ -2628,7 +2830,7 @@ func (x *Request) String() string <span class="cov0" title="0">{
 func (*Request) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *Request) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
-        mi := &amp;file_zongzi_proto_msgTypes[10]
+        mi := &amp;file_zongzi_proto_msgTypes[12]
         if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
@@ -2641,7 +2843,7 @@ func (x *Request) ProtoReflect() protoreflect.Message <span class="cov8" title="
 
 // Deprecated: Use Request.ProtoReflect.Descriptor instead.
 func (*Request) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
-        return file_zongzi_proto_rawDescGZIP(), []int{10}
+        return file_zongzi_proto_rawDescGZIP(), []int{12}
 }</span>
 
 func (x *Request) GetShardId() uint64 <span class="cov0" title="0">{
@@ -2677,7 +2879,7 @@ type Response struct {
 func (x *Response) Reset() <span class="cov8" title="1">{
         *x = Response{}
         if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
-                mi := &amp;file_zongzi_proto_msgTypes[11]
+                mi := &amp;file_zongzi_proto_msgTypes[13]
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 ms.StoreMessageInfo(mi)
         }</span>
@@ -2690,7 +2892,7 @@ func (x *Response) String() string <span class="cov0" title="0">{
 func (*Response) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *Response) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
-        mi := &amp;file_zongzi_proto_msgTypes[11]
+        mi := &amp;file_zongzi_proto_msgTypes[13]
         if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
@@ -2703,7 +2905,7 @@ func (x *Response) ProtoReflect() protoreflect.Message <span class="cov8" title=
 
 // Deprecated: Use Response.ProtoReflect.Descriptor instead.
 func (*Response) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
-        return file_zongzi_proto_rawDescGZIP(), []int{11}
+        return file_zongzi_proto_rawDescGZIP(), []int{13}
 }</span>
 
 func (x *Response) GetValue() uint64 <span class="cov0" title="0">{
@@ -2746,48 +2948,61 @@ var file_zongzi_proto_rawDesc = []byte{
         0x0a, 0x0c, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x45, 0x6e, 0x74, 0x72, 0x79, 0x12, 0x10,
         0x0a, 0x03, 0x6b, 0x65, 0x79, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x03, 0x6b, 0x65, 0x79,
         0x12, 0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52,
-        0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x3a, 0x02, 0x38, 0x01, 0x22, 0x7f, 0x0a, 0x0b, 0x4a, 0x6f,
-        0x69, 0x6e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x14, 0x0a, 0x05, 0x69, 0x6e, 0x64,
-        0x65, 0x78, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x12,
-        0x1d, 0x0a, 0x0a, 0x72, 0x65, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20,
-        0x01, 0x28, 0x04, 0x52, 0x09, 0x72, 0x65, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x49, 0x64, 0x12, 0x17,
-        0x0a, 0x07, 0x68, 0x6f, 0x73, 0x74, 0x5f, 0x69, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52,
-        0x06, 0x68, 0x6f, 0x73, 0x74, 0x49, 0x64, 0x12, 0x22, 0x0a, 0x0d, 0x69, 0x73, 0x5f, 0x6e, 0x6f,
-        0x6e, 0x5f, 0x76, 0x6f, 0x74, 0x69, 0x6e, 0x67, 0x18, 0x04, 0x20, 0x01, 0x28, 0x08, 0x52, 0x0b,
-        0x69, 0x73, 0x4e, 0x6f, 0x6e, 0x56, 0x6f, 0x74, 0x69, 0x6e, 0x67, 0x22, 0x3a, 0x0a, 0x0c, 0x4a,
-        0x6f, 0x69, 0x6e, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x14, 0x0a, 0x05, 0x76,
-        0x61, 0x6c, 0x75, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05, 0x76, 0x61, 0x6c, 0x75,
-        0x65, 0x12, 0x14, 0x0a, 0x05, 0x65, 0x72, 0x72, 0x6f, 0x72, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09,
-        0x52, 0x05, 0x65, 0x72, 0x72, 0x6f, 0x72, 0x22, 0x50, 0x0a, 0x07, 0x52, 0x65, 0x71, 0x75, 0x65,
-        0x73, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x73, 0x68, 0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01,
-        0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x73, 0x68, 0x61, 0x72, 0x64, 0x49, 0x64, 0x12, 0x16, 0x0a,
-        0x06, 0x6c, 0x69, 0x6e, 0x65, 0x61, 0x72, 0x18, 0x02, 0x20, 0x01, 0x28, 0x08, 0x52, 0x06, 0x6c,
-        0x69, 0x6e, 0x65, 0x61, 0x72, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20,
-        0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x22, 0x34, 0x0a, 0x08, 0x52, 0x65, 0x73,
-        0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x01,
-        0x20, 0x01, 0x28, 0x04, 0x52, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64,
-        0x61, 0x74, 0x61, 0x18, 0x0f, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x32,
-        0x99, 0x02, 0x0a, 0x06, 0x5a, 0x6f, 0x6e, 0x67, 0x7a, 0x69, 0x12, 0x25, 0x0a, 0x04, 0x50, 0x69,
-        0x6e, 0x67, 0x12, 0x0c, 0x2e, 0x50, 0x69, 0x6e, 0x67, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74,
-        0x1a, 0x0d, 0x2e, 0x50, 0x69, 0x6e, 0x67, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22,
-        0x00, 0x12, 0x28, 0x0a, 0x05, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x12, 0x0d, 0x2e, 0x50, 0x72, 0x6f,
-        0x62, 0x65, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0e, 0x2e, 0x50, 0x72, 0x6f, 0x62,
-        0x65, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x25, 0x0a, 0x04, 0x49,
-        0x6e, 0x66, 0x6f, 0x12, 0x0c, 0x2e, 0x49, 0x6e, 0x66, 0x6f, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73,
-        0x74, 0x1a, 0x0d, 0x2e, 0x49, 0x6e, 0x66, 0x6f, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65,
-        0x22, 0x00, 0x12, 0x2e, 0x0a, 0x07, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x12, 0x0f, 0x2e,
-        0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x10,
-        0x2e, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65,
-        0x22, 0x00, 0x12, 0x25, 0x0a, 0x04, 0x4a, 0x6f, 0x69, 0x6e, 0x12, 0x0c, 0x2e, 0x4a, 0x6f, 0x69,
-        0x6e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52,
-        0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x20, 0x0a, 0x07, 0x50, 0x72, 0x6f,
-        0x70, 0x6f, 0x73, 0x65, 0x12, 0x08, 0x2e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x09,
-        0x2e, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x1e, 0x0a, 0x05, 0x51,
-        0x75, 0x65, 0x72, 0x79, 0x12, 0x08, 0x2e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x09,
-        0x2e, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x42, 0x22, 0x5a, 0x20, 0x67,
-        0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x6c, 0x6f, 0x67, 0x62, 0x6e, 0x2f,
-        0x7a, 0x6f, 0x6e, 0x67, 0x7a, 0x69, 0x2f, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x6e, 0x61, 0x6c, 0x62,
-        0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+        0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x3a, 0x02, 0x38, 0x01, 0x22, 0x4a, 0x0a, 0x0b, 0x4a, 0x6f,
+        0x69, 0x6e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x17, 0x0a, 0x07, 0x68, 0x6f, 0x73,
+        0x74, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x68, 0x6f, 0x73, 0x74,
+        0x49, 0x64, 0x12, 0x22, 0x0a, 0x0d, 0x69, 0x73, 0x5f, 0x6e, 0x6f, 0x6e, 0x5f, 0x76, 0x6f, 0x74,
+        0x69, 0x6e, 0x67, 0x18, 0x02, 0x20, 0x01, 0x28, 0x08, 0x52, 0x0b, 0x69, 0x73, 0x4e, 0x6f, 0x6e,
+        0x56, 0x6f, 0x74, 0x69, 0x6e, 0x67, 0x22, 0x3a, 0x0a, 0x0c, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65,
+        0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18,
+        0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x14, 0x0a, 0x05,
+        0x65, 0x72, 0x72, 0x6f, 0x72, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x65, 0x72, 0x72,
+        0x6f, 0x72, 0x22, 0x89, 0x01, 0x0a, 0x10, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e,
+        0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x17, 0x0a, 0x07, 0x68, 0x6f, 0x73, 0x74, 0x5f,
+        0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x68, 0x6f, 0x73, 0x74, 0x49, 0x64,
+        0x12, 0x19, 0x0a, 0x08, 0x73, 0x68, 0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20, 0x01,
+        0x28, 0x04, 0x52, 0x07, 0x73, 0x68, 0x61, 0x72, 0x64, 0x49, 0x64, 0x12, 0x1d, 0x0a, 0x0a, 0x72,
+        0x65, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x5f, 0x69, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28, 0x04, 0x52,
+        0x09, 0x72, 0x65, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x49, 0x64, 0x12, 0x22, 0x0a, 0x0d, 0x69, 0x73,
+        0x5f, 0x6e, 0x6f, 0x6e, 0x5f, 0x76, 0x6f, 0x74, 0x69, 0x6e, 0x67, 0x18, 0x04, 0x20, 0x01, 0x28,
+        0x08, 0x52, 0x0b, 0x69, 0x73, 0x4e, 0x6f, 0x6e, 0x56, 0x6f, 0x74, 0x69, 0x6e, 0x67, 0x22, 0x3f,
+        0x0a, 0x11, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x73, 0x70, 0x6f,
+        0x6e, 0x73, 0x65, 0x12, 0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x01, 0x20, 0x01,
+        0x28, 0x04, 0x52, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x14, 0x0a, 0x05, 0x65, 0x72, 0x72,
+        0x6f, 0x72, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x65, 0x72, 0x72, 0x6f, 0x72, 0x22,
+        0x50, 0x0a, 0x07, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x73, 0x68,
+        0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x73, 0x68,
+        0x61, 0x72, 0x64, 0x49, 0x64, 0x12, 0x16, 0x0a, 0x06, 0x6c, 0x69, 0x6e, 0x65, 0x61, 0x72, 0x18,
+        0x02, 0x20, 0x01, 0x28, 0x08, 0x52, 0x06, 0x6c, 0x69, 0x6e, 0x65, 0x61, 0x72, 0x12, 0x12, 0x0a,
+        0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74,
+        0x61, 0x22, 0x34, 0x0a, 0x08, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x14, 0x0a,
+        0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05, 0x76, 0x61,
+        0x6c, 0x75, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20, 0x01, 0x28,
+        0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x32, 0xcf, 0x02, 0x0a, 0x06, 0x5a, 0x6f, 0x6e, 0x67,
+        0x7a, 0x69, 0x12, 0x25, 0x0a, 0x04, 0x50, 0x69, 0x6e, 0x67, 0x12, 0x0c, 0x2e, 0x50, 0x69, 0x6e,
+        0x67, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x50, 0x69, 0x6e, 0x67, 0x52,
+        0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x28, 0x0a, 0x05, 0x50, 0x72, 0x6f,
+        0x62, 0x65, 0x12, 0x0d, 0x2e, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73,
+        0x74, 0x1a, 0x0e, 0x2e, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73,
+        0x65, 0x22, 0x00, 0x12, 0x25, 0x0a, 0x04, 0x49, 0x6e, 0x66, 0x6f, 0x12, 0x0c, 0x2e, 0x49, 0x6e,
+        0x66, 0x6f, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x49, 0x6e, 0x66, 0x6f,
+        0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x2e, 0x0a, 0x07, 0x4d, 0x65,
+        0x6d, 0x62, 0x65, 0x72, 0x73, 0x12, 0x0f, 0x2e, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x52,
+        0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x10, 0x2e, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73,
+        0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x25, 0x0a, 0x04, 0x4a, 0x6f,
+        0x69, 0x6e, 0x12, 0x0c, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74,
+        0x1a, 0x0d, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22,
+        0x00, 0x12, 0x34, 0x0a, 0x09, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x12, 0x11,
+        0x2e, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73,
+        0x74, 0x1a, 0x12, 0x2e, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x73,
+        0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x20, 0x0a, 0x07, 0x50, 0x72, 0x6f, 0x70, 0x6f,
+        0x73, 0x65, 0x12, 0x08, 0x2e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x09, 0x2e, 0x52,
+        0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x1e, 0x0a, 0x05, 0x51, 0x75, 0x65,
+        0x72, 0x79, 0x12, 0x08, 0x2e, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x09, 0x2e, 0x52,
+        0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x42, 0x22, 0x5a, 0x20, 0x67, 0x69, 0x74,
+        0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x6c, 0x6f, 0x67, 0x62, 0x6e, 0x2f, 0x7a, 0x6f,
+        0x6e, 0x67, 0x7a, 0x69, 0x2f, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x6e, 0x61, 0x6c, 0x62, 0x06, 0x70,
+        0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -2802,40 +3017,44 @@ func file_zongzi_proto_rawDescGZIP() []byte <span class="cov0" title="0">{
         <span class="cov0" title="0">return file_zongzi_proto_rawDescData</span>
 }
 
-var file_zongzi_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_zongzi_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_zongzi_proto_goTypes = []interface{}{
-        (*PingRequest)(nil),     // 0: PingRequest
-        (*PingResponse)(nil),    // 1: PingResponse
-        (*ProbeRequest)(nil),    // 2: ProbeRequest
-        (*ProbeResponse)(nil),   // 3: ProbeResponse
-        (*InfoRequest)(nil),     // 4: InfoRequest
-        (*InfoResponse)(nil),    // 5: InfoResponse
-        (*MembersRequest)(nil),  // 6: MembersRequest
-        (*MembersResponse)(nil), // 7: MembersResponse
-        (*JoinRequest)(nil),     // 8: JoinRequest
-        (*JoinResponse)(nil),    // 9: JoinResponse
-        (*Request)(nil),         // 10: Request
-        (*Response)(nil),        // 11: Response
-        nil,                     // 12: MembersResponse.MembersEntry
+        (*PingRequest)(nil),       // 0: PingRequest
+        (*PingResponse)(nil),      // 1: PingResponse
+        (*ProbeRequest)(nil),      // 2: ProbeRequest
+        (*ProbeResponse)(nil),     // 3: ProbeResponse
+        (*InfoRequest)(nil),       // 4: InfoRequest
+        (*InfoResponse)(nil),      // 5: InfoResponse
+        (*MembersRequest)(nil),    // 6: MembersRequest
+        (*MembersResponse)(nil),   // 7: MembersResponse
+        (*JoinRequest)(nil),       // 8: JoinRequest
+        (*JoinResponse)(nil),      // 9: JoinResponse
+        (*ShardJoinRequest)(nil),  // 10: ShardJoinRequest
+        (*ShardJoinResponse)(nil), // 11: ShardJoinResponse
+        (*Request)(nil),           // 12: Request
+        (*Response)(nil),          // 13: Response
+        nil,                       // 14: MembersResponse.MembersEntry
 }
 var file_zongzi_proto_depIdxs = []int32{
-        12, // 0: MembersResponse.members:type_name -&gt; MembersResponse.MembersEntry
+        14, // 0: MembersResponse.members:type_name -&gt; MembersResponse.MembersEntry
         0,  // 1: Zongzi.Ping:input_type -&gt; PingRequest
         2,  // 2: Zongzi.Probe:input_type -&gt; ProbeRequest
         4,  // 3: Zongzi.Info:input_type -&gt; InfoRequest
         6,  // 4: Zongzi.Members:input_type -&gt; MembersRequest
         8,  // 5: Zongzi.Join:input_type -&gt; JoinRequest
-        10, // 6: Zongzi.Propose:input_type -&gt; Request
-        10, // 7: Zongzi.Query:input_type -&gt; Request
-        1,  // 8: Zongzi.Ping:output_type -&gt; PingResponse
-        3,  // 9: Zongzi.Probe:output_type -&gt; ProbeResponse
-        5,  // 10: Zongzi.Info:output_type -&gt; InfoResponse
-        7,  // 11: Zongzi.Members:output_type -&gt; MembersResponse
-        9,  // 12: Zongzi.Join:output_type -&gt; JoinResponse
-        11, // 13: Zongzi.Propose:output_type -&gt; Response
-        11, // 14: Zongzi.Query:output_type -&gt; Response
-        8,  // [8:15] is the sub-list for method output_type
-        1,  // [1:8] is the sub-list for method input_type
+        10, // 6: Zongzi.ShardJoin:input_type -&gt; ShardJoinRequest
+        12, // 7: Zongzi.Propose:input_type -&gt; Request
+        12, // 8: Zongzi.Query:input_type -&gt; Request
+        1,  // 9: Zongzi.Ping:output_type -&gt; PingResponse
+        3,  // 10: Zongzi.Probe:output_type -&gt; ProbeResponse
+        5,  // 11: Zongzi.Info:output_type -&gt; InfoResponse
+        7,  // 12: Zongzi.Members:output_type -&gt; MembersResponse
+        9,  // 13: Zongzi.Join:output_type -&gt; JoinResponse
+        11, // 14: Zongzi.ShardJoin:output_type -&gt; ShardJoinResponse
+        13, // 15: Zongzi.Propose:output_type -&gt; Response
+        13, // 16: Zongzi.Query:output_type -&gt; Response
+        9,  // [9:17] is the sub-list for method output_type
+        1,  // [1:9] is the sub-list for method input_type
         1,  // [1:1] is the sub-list for extension type_name
         1,  // [1:1] is the sub-list for extension extendee
         0,  // [0:1] is the sub-list for field type_name
@@ -2968,7 +3187,7 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
                         }
                 }
                 <span class="cov0" title="0">file_zongzi_proto_msgTypes[10].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
-                        switch v := v.(*Request); i </span>{
+                        switch v := v.(*ShardJoinRequest); i </span>{
                         case 0:<span class="cov0" title="0">
                                 return &amp;v.state</span>
                         case 1:<span class="cov0" title="0">
@@ -2980,6 +3199,30 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
                         }
                 }
                 <span class="cov0" title="0">file_zongzi_proto_msgTypes[11].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ShardJoinResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[12].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*Request); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[13].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
                         switch v := v.(*Response); i </span>{
                         case 0:<span class="cov0" title="0">
                                 return &amp;v.state</span>
@@ -2998,7 +3241,7 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
                         GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
                         RawDescriptor: file_zongzi_proto_rawDesc,
                         NumEnums:      0,
-                        NumMessages:   13,
+                        NumMessages:   15,
                         NumExtensions: 0,
                         NumServices:   1,
                 },
@@ -3014,6 +3257,10 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
 </pre>
 		
 		<pre class="file" id="file11" style="display: none">// Code generated by protoc-gen-go-grpc. DO NOT EDIT.
+// versions:
+// - protoc-gen-go-grpc v1.2.0
+// - protoc             v3.6.1
+// source: zongzi.proto
 
 package internal
 
@@ -3038,15 +3285,18 @@ type ZongziClient interface {
         // Probe returns Gossip.AdvertiseAddress
         // Used by new hosts to start dragonboat
         Probe(ctx context.Context, in *ProbeRequest, opts ...grpc.CallOption) (*ProbeResponse, error)
-        // Info returns prime replicaID and hostID
-        // Used by new hosts to discover prime shard replicas
+        // Info returns zero shard replicaID and hostID
+        // Used by new hosts to discover zero shard replicas
         Info(ctx context.Context, in *InfoRequest, opts ...grpc.CallOption) (*InfoResponse, error)
-        // Members returns json marshaled map of member prime replicaID to hostID
-        // Used by new hosts joining a bootstrapped prime shard
+        // Members returns json marshaled map of member zero shard replicaID to hostID
+        // Used by new hosts joining a bootstrapped zero shard
         Members(ctx context.Context, in *MembersRequest, opts ...grpc.CallOption) (*MembersResponse, error)
-        // Join takes a replica ID and host ID and returns success
-        // Used by joining hosts to request their own addition to the prime shard
+        // Join takes a host ID and returns success
+        // Used by joining hosts to request their own addition to the zero shard
         Join(ctx context.Context, in *JoinRequest, opts ...grpc.CallOption) (*JoinResponse, error)
+        // ShardJoin takes a replica ID and host ID and returns success
+        // Used during replica creation to request replica's addition to the shard
+        ShardJoin(ctx context.Context, in *ShardJoinRequest, opts ...grpc.CallOption) (*ShardJoinResponse, error)
         // Propose provides unary request/response command forwarding
         Propose(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error)
         // Query provides unary request/response query forwarding
@@ -3106,6 +3356,15 @@ func (c *zongziClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.C
         <span class="cov8" title="1">return out, nil</span>
 }
 
+func (c *zongziClient) ShardJoin(ctx context.Context, in *ShardJoinRequest, opts ...grpc.CallOption) (*ShardJoinResponse, error) <span class="cov8" title="1">{
+        out := new(ShardJoinResponse)
+        err := c.cc.Invoke(ctx, "/Zongzi/ShardJoin", in, out, opts...)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">return out, nil</span>
+}
+
 func (c *zongziClient) Propose(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error) <span class="cov8" title="1">{
         out := new(Response)
         err := c.cc.Invoke(ctx, "/Zongzi/Propose", in, out, opts...)
@@ -3133,15 +3392,18 @@ type ZongziServer interface {
         // Probe returns Gossip.AdvertiseAddress
         // Used by new hosts to start dragonboat
         Probe(context.Context, *ProbeRequest) (*ProbeResponse, error)
-        // Info returns prime replicaID and hostID
-        // Used by new hosts to discover prime shard replicas
+        // Info returns zero shard replicaID and hostID
+        // Used by new hosts to discover zero shard replicas
         Info(context.Context, *InfoRequest) (*InfoResponse, error)
-        // Members returns json marshaled map of member prime replicaID to hostID
-        // Used by new hosts joining a bootstrapped prime shard
+        // Members returns json marshaled map of member zero shard replicaID to hostID
+        // Used by new hosts joining a bootstrapped zero shard
         Members(context.Context, *MembersRequest) (*MembersResponse, error)
-        // Join takes a replica ID and host ID and returns success
-        // Used by joining hosts to request their own addition to the prime shard
+        // Join takes a host ID and returns success
+        // Used by joining hosts to request their own addition to the zero shard
         Join(context.Context, *JoinRequest) (*JoinResponse, error)
+        // ShardJoin takes a replica ID and host ID and returns success
+        // Used during replica creation to request replica's addition to the shard
+        ShardJoin(context.Context, *ShardJoinRequest) (*ShardJoinResponse, error)
         // Propose provides unary request/response command forwarding
         Propose(context.Context, *Request) (*Response, error)
         // Query provides unary request/response query forwarding
@@ -3167,6 +3429,9 @@ func (UnimplementedZongziServer) Members(context.Context, *MembersRequest) (*Mem
 }</span>
 func (UnimplementedZongziServer) Join(context.Context, *JoinRequest) (*JoinResponse, error) <span class="cov0" title="0">{
         return nil, status.Errorf(codes.Unimplemented, "method Join not implemented")
+}</span>
+func (UnimplementedZongziServer) ShardJoin(context.Context, *ShardJoinRequest) (*ShardJoinResponse, error) <span class="cov0" title="0">{
+        return nil, status.Errorf(codes.Unimplemented, "method ShardJoin not implemented")
 }</span>
 func (UnimplementedZongziServer) Propose(context.Context, *Request) (*Response, error) <span class="cov0" title="0">{
         return nil, status.Errorf(codes.Unimplemented, "method Propose not implemented")
@@ -3277,6 +3542,24 @@ func _Zongzi_Join_Handler(srv interface{}, ctx context.Context, dec func(interfa
         <span class="cov0" title="0">return interceptor(ctx, in, info, handler)</span>
 }
 
+func _Zongzi_ShardJoin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov8" title="1">{
+        in := new(ShardJoinRequest)
+        if err := dec(in); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">if interceptor == nil </span><span class="cov8" title="1">{
+                return srv.(ZongziServer).ShardJoin(ctx, in)
+        }</span>
+        <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
+                Server:     srv,
+                FullMethod: "/Zongzi/ShardJoin",
+        }
+        handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
+                return srv.(ZongziServer).ShardJoin(ctx, req.(*ShardJoinRequest))
+        }</span>
+        <span class="cov0" title="0">return interceptor(ctx, in, info, handler)</span>
+}
+
 func _Zongzi_Propose_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov8" title="1">{
         in := new(Request)
         if err := dec(in); err != nil </span><span class="cov0" title="0">{
@@ -3339,6 +3622,10 @@ var Zongzi_ServiceDesc = grpc.ServiceDesc{
                 {
                         MethodName: "Join",
                         Handler:    _Zongzi_Join_Handler,
+                },
+                {
+                        MethodName: "ShardJoin",
+                        Handler:    _Zongzi_ShardJoin_Handler,
                 },
                 {
                         MethodName: "Propose",
@@ -3663,7 +3950,6 @@ var (
                 WALDir:         "/var/lib/zongzi/wal",
         }
         DefaultReplicaConfig = ReplicaConfig{
-                PreVote:                 true,
                 CheckQuorum:             true,
                 CompactionOverhead:      1000,
                 ElectionRTT:             100,
@@ -3676,6 +3962,8 @@ var (
 )
 
 type (
+        nodeHostInfoOption = dragonboat.NodeHostInfoOption
+
         HostConfig    = config.NodeHostConfig
         ReplicaConfig = config.Config
         GossipConfig  = config.GossipConfig
@@ -3722,9 +4010,11 @@ const (
         ShardStatus_New         = ShardStatus("new")
         ShardStatus_Unavailable = ShardStatus("unavailable")
 
-        ReplicaStatus_Active = ReplicaStatus("active")
-        ReplicaStatus_Closed = ReplicaStatus("closed")
-        ReplicaStatus_New    = ReplicaStatus("new")
+        ReplicaStatus_Active        = ReplicaStatus("active")
+        ReplicaStatus_Closed        = ReplicaStatus("closed")
+        ReplicaStatus_Bootstrapping = ReplicaStatus("bootstrapping")
+        ReplicaStatus_Joining       = ReplicaStatus("joining")
+        ReplicaStatus_New           = ReplicaStatus("new")
 )
 
 var (
@@ -3827,6 +4117,12 @@ func releaseResult(r *Result) <span class="cov0" title="0">{
 // returned to the pool to reduce allocation overhead.
 func GetResult() *Result <span class="cov0" title="0">{
         return resultPool.Get().(*Result)
+}</span>
+
+var requestStatePool = sync.Pool{New: func() any <span class="cov0" title="0">{ return &amp;dragonboat.RequestState{} }</span>}
+
+func getRequestState() *dragonboat.RequestState <span class="cov0" title="0">{
+        return requestStatePool.Get().(*dragonboat.RequestState)
 }</span>
 
 func mustBase36Decode(name string) uint64 <span class="cov8" title="1">{
