@@ -55,11 +55,11 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (81.1%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (79.8%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (100.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/controller.go (83.8%)</option>
+				<option value="file2">github.com/logbn/zongzi/controller.go (84.0%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm.go (55.1%)</option>
 				
@@ -71,13 +71,13 @@
 				
 				<option value="file7">github.com/logbn/zongzi/grpc_client_pool.go (75.0%)</option>
 				
-				<option value="file8">github.com/logbn/zongzi/grpc_server.go (68.4%)</option>
+				<option value="file8">github.com/logbn/zongzi/grpc_server.go (68.7%)</option>
 				
 				<option value="file9">github.com/logbn/zongzi/host_client.go (0.0%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (40.3%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (50.0%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (49.2%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/persistent_state_machine.go (60.0%)</option>
 				
@@ -128,6 +128,7 @@ type Agent struct {
         grpcServer       *grpcServer
         host             *dragonboat.NodeHost
         hostConfig       HostConfig
+        hostMeta         []byte
         log              logger.ILogger
         members          map[uint64]string
         peers            []string
@@ -170,7 +171,7 @@ func NewAgent(clusterName string, peers []string, opts ...AgentOption) (a *Agent
         a.replicaConfig.ShardID = ZongziShardID
         a.hostConfig.DeploymentID = mustBase36Decode(clusterName)
         a.hostConfig.AddressByNodeHostID = true
-        a.hostConfig.Gossip.Meta = append(a.hostConfig.Gossip.Meta, []byte(`|`+a.advertiseAddress)...)
+        a.hostConfig.Gossip.Meta = []byte(a.advertiseAddress)
         a.grpcClientPool = newGrpcClientPool(1e4, a.secrets)
         a.grpcServer = newGrpcServer(a.bindAddress, a.secrets)
         return a, nil</span>
@@ -188,7 +189,6 @@ func (a *Agent) Start() (err error) <span class="cov8" title="1">{
         // Start gRPC server
         a.wg.Add(1)
         go func() </span><span class="cov8" title="1">{
-                defer a.grpcServer.Stop()
                 defer a.wg.Done()
                 defer a.log.Debugf("Stopped gRPC Server")
                 for </span><span class="cov8" title="1">{
@@ -409,12 +409,13 @@ func (a *Agent) GetReplicaClient(replicaID uint64) (c *ReplicaClient) <span clas
 
 // Stop stops the agent
 func (a *Agent) Stop() <span class="cov8" title="1">{
+        a.grpcServer.Stop()
         a.controller.Stop()
         a.ctxCancel()
-        a.wg.Wait()
         if a.host != nil </span><span class="cov8" title="1">{
                 a.host.Close()
         }</span>
+        // a.wg.Wait()
         <span class="cov8" title="1">a.setStatus(AgentStatus_Stopped)</span>
 }
 
@@ -586,13 +587,13 @@ func (a *Agent) joinPrimeShard() (replicaID uint64, err error) <span class="cov8
 
 // updateHost adds host info to prime shard
 func (a *Agent) updateHost() (err error) <span class="cov8" title="1">{
-        meta, apiAddr, err := a.parseMeta(a.HostID())
+        apiAddr, err := a.parseMeta(a.HostID())
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
         <span class="cov8" title="1">shardTypes := keys(a.shardTypes)
         sort.Strings(shardTypes)
-        cmd := newCmdHostPut(a.HostID(), apiAddr, a.hostConfig.RaftAddress, meta, HostStatus_Active, shardTypes)
+        cmd := newCmdHostPut(a.HostID(), apiAddr, a.hostConfig.RaftAddress, a.hostMeta, HostStatus_Active, shardTypes)
         a.log.Debugf("Updating host: %s", string(cmd))
         _, err = a.primePropose(cmd)
         return</span>
@@ -646,8 +647,8 @@ func (a *Agent) joinPrimeReplica(hostID string, shardID uint64, isNonVoting bool
                 }</span>
         }
         <span class="cov8" title="1">a.Read(func(s State) </span><span class="cov8" title="1">{
-                s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
-                        if r.ShardID == shardID </span><span class="cov8" title="1">{
+                s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov0" title="0">{
+                        if r.ShardID == shardID </span><span class="cov0" title="0">{
                                 replicaID = r.ID
                                 return false
                         }</span>
@@ -678,26 +679,25 @@ func (a *Agent) joinShardReplica(hostID string, shardID, replicaID uint64, isNon
                 }</span>
                 <span class="cov0" title="0">err = a.host.SyncRequestAddReplica(raftCtx(), shardID, replicaID, hostID, m.ConfigChangeID)</span>
         }
-        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
         <span class="cov8" title="1">return replicaID, nil</span>
 }
 
-func (a *Agent) parseMeta(nhid string) (meta []byte, apiAddr string, err error) <span class="cov8" title="1">{
+func (a *Agent) parseMeta(nhid string) (apiAddr string, err error) <span class="cov8" title="1">{
         reg, ok := a.host.GetNodeHostRegistry()
         if !ok </span><span class="cov0" title="0">{
                 err = fmt.Errorf("Unable to retrieve HostRegistry")
                 return
         }</span>
-        <span class="cov8" title="1">meta, ok = reg.GetMeta(nhid)
+        <span class="cov8" title="1">meta, ok := reg.GetMeta(nhid)
         if !ok </span><span class="cov0" title="0">{
                 err = fmt.Errorf("Unable to retrieve node host meta (%s)", nhid)
                 return
         }</span>
-        <span class="cov8" title="1">i := bytes.LastIndexByte(meta, '|')
-        apiAddr = string(meta[i+1:])
-        meta = meta[:i]
+        <span class="cov8" title="1">parts := bytes.Split(meta, []byte(`|`))
+        apiAddr = string(parts[0])
         return</span>
 }
 
@@ -748,18 +748,17 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
 
 // primeAddHost proposes addition of host metadata to the prime shard state
 func (a *Agent) primeAddHost(nhid string) (host Host, err error) <span class="cov8" title="1">{
-        meta, addr, err := a.parseMeta(nhid)
+        addr, err := a.parseMeta(nhid)
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
-        <span class="cov8" title="1">cmd := newCmdHostPut(nhid, addr, "", meta, HostStatus_New, nil)
+        <span class="cov8" title="1">cmd := newCmdHostPut(nhid, addr, "", nil, HostStatus_New, nil)
         _, err = a.primePropose(cmd)
         if err != nil </span><span class="cov0" title="0">{
                 return
         }</span>
         <span class="cov8" title="1">host = Host{
                 ID:     nhid,
-                Meta:   meta,
                 Status: HostStatus_New,
         }
         return</span>
@@ -827,9 +826,6 @@ func WithHostConfig(cfg HostConfig) AgentOption <span class="cov8" title="1">{
                 <span class="cov8" title="1">if len(cfg.Gossip.BindAddress) == 0 &amp;&amp; len(a.hostConfig.Gossip.BindAddress) &gt; 0 </span><span class="cov8" title="1">{
                         cfg.Gossip.BindAddress = a.hostConfig.Gossip.BindAddress
                 }</span>
-                <span class="cov8" title="1">if len(cfg.Gossip.Meta) == 0 &amp;&amp; len(a.hostConfig.Gossip.Meta) &gt; 0 </span><span class="cov8" title="1">{
-                        cfg.Gossip.Meta = a.hostConfig.Gossip.Meta
-                }</span>
                 <span class="cov8" title="1">a.hostConfig = cfg
                 return nil</span>
         }
@@ -837,7 +833,7 @@ func WithHostConfig(cfg HostConfig) AgentOption <span class="cov8" title="1">{
 
 func WithMeta(meta []byte) AgentOption <span class="cov8" title="1">{
         return func(a *Agent) error </span><span class="cov8" title="1">{
-                a.hostConfig.Gossip.Meta = meta
+                a.hostMeta = meta
                 return nil
         }</span>
 }
@@ -939,7 +935,7 @@ func (c *controller) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -1075,6 +1071,7 @@ func (c *controller) requestShardJoin(members map[uint64]string, shardID, replic
 func (c *controller) Stop() <span class="cov8" title="1">{
         c.mutex.Lock()
         defer c.mutex.Unlock()
+        defer c.agent.log.Infof(`Stopped controller`)
         c.index = 0
         if c.cancel != nil </span><span class="cov8" title="1">{
                 c.cancel()
@@ -2084,6 +2081,7 @@ func (c *grpcClientPool) Close() <span class="cov0" title="0">{
 import (
         "context"
         "net"
+        "time"
 
         "google.golang.org/grpc"
 
@@ -2236,8 +2234,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
                 close(done)
         }</span>()
         <span class="cov8" title="1">select </span>{
-        case &lt;-a.ctx.Done():<span class="cov8" title="1">
-                s.server.GracefulStop()</span>
+        case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
         case &lt;-done:<span class="cov0" title="0"></span>
         }
         <span class="cov8" title="1">return err</span>
@@ -2245,8 +2242,17 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
 
 func (s *grpcServer) Stop() <span class="cov8" title="1">{
         if s.server != nil </span><span class="cov8" title="1">{
-                s.server.GracefulStop()
-        }</span>
+                var ch = make(chan bool)
+                go func() </span><span class="cov8" title="1">{
+                        s.server.GracefulStop()
+                        close(ch)
+                }</span>()
+                <span class="cov8" title="1">select </span>{
+                case &lt;-ch:<span class="cov8" title="1"></span>
+                case &lt;-time.After(5 * time.Second):<span class="cov0" title="0">
+                        s.server.Stop()</span>
+                }
+        }
 }
 </pre>
 		
@@ -3425,7 +3431,7 @@ func (c *zongziClient) Members(ctx context.Context, in *MembersRequest, opts ...
 func (c *zongziClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.CallOption) (*JoinResponse, error) <span class="cov8" title="1">{
         out := new(JoinResponse)
         err := c.cc.Invoke(ctx, "/Zongzi/Join", in, out, opts...)
-        if err != nil </span><span class="cov8" title="1">{
+        if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
