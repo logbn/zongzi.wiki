@@ -55,11 +55,11 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (77.9%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (78.2%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (80.6%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/client.go (66.7%)</option>
+				<option value="file2">github.com/logbn/zongzi/client.go (78.8%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm.go (39.6%)</option>
 				
@@ -354,7 +354,7 @@ func (a *Agent) Read(ctx context.Context, fn func(*State), stale ...bool) (err e
 }
 
 // RegisterShard creates a new shard. If shard name option is provided and shard already exists,
-// found shard is updated and returned.
+// found shard is updated.
 func (a *Agent) RegisterShard(ctx context.Context, uri string, opts ...ShardOption) (shard Shard, created bool, err error) <span class="cov8" title="1">{
         shard = Shard{
                 Status: ShardStatus_New,
@@ -580,7 +580,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -972,7 +972,7 @@ func (c *Client) Ping(ctx context.Context) (err error) <span class="cov0" title=
 
 func (c *Client) Apply(ctx context.Context, shardID uint64, cmd []byte) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         var res *internal.ApplyResponse
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC Client Apply Local: %s`, string(cmd))
                 res, err = c.agent.grpcServer.Apply(ctx, &amp;internal.ApplyRequest{
                         ShardId: shardID,
@@ -994,7 +994,7 @@ func (c *Client) Apply(ctx context.Context, shardID uint64, cmd []byte) (value u
 }
 
 func (c *Client) Commit(ctx context.Context, shardID uint64, cmd []byte) (err error) <span class="cov8" title="1">{
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC Client Commit Local: %s`, string(cmd))
                 _, err = c.agent.grpcServer.Commit(ctx, &amp;internal.CommitRequest{
                         ShardId: shardID,
@@ -1118,7 +1118,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                                 fsm.tagsSetNX(cmd.Host.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> {
                                 cmd.Host.Created = entry.Index
-                                state.setLastHostID(cmd.Host.ID)
+                                state.setHostID(cmd.Host.ID)
                         }</span>
                         <span class="cov8" title="1">cmd.Host.Updated = entry.Index
                         state.ReplicaIterateByHostID(cmd.Host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
@@ -1175,7 +1175,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
-                        }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.LastShardID() == 0 </span><span class="cov8" title="1">{
+                        }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
                                 // Special case for prime shard (0)
                                 cmd.Shard.Created = entry.Index
                         }</span> else<span class="cov0" title="0"> {
@@ -1751,37 +1751,37 @@ func (fsm *State) Index() (val uint64) <span class="cov8" title="1">{
         return fsm.metaGetVal(`index`)
 }</span>
 
-func (fsm *State) setLastHostID(id string) <span class="cov8" title="1">{
-        fsm.metaSet(`lastHostID`, 0, []byte(id))
+func (fsm *State) setHostID(id string) <span class="cov8" title="1">{
+        fsm.metaSet(`hostID`, 0, []byte(id))
 }</span>
 
-// LastHostID returns the ID of the last created Host
-func (fsm *State) LastHostID() string <span class="cov0" title="0">{
-        return fsm.metaGetDataString(`lastHostID`)
+// HostID returns the ID of the last created Host
+func (fsm *State) HostID() string <span class="cov0" title="0">{
+        return fsm.metaGetDataString(`hostID`)
 }</span>
 
 func (fsm *State) shardIncr() uint64 <span class="cov8" title="1">{
-        id := fsm.metaGetVal(`lastShardID`)
+        id := fsm.metaGetVal(`shardID`)
         id++
-        fsm.metaSet(`lastShardID`, id, nil)
+        fsm.metaSet(`shardID`, id, nil)
         return id
 }</span>
 
-// LastShardID returns the ID of the last created Shard
-func (fsm *State) LastShardID() uint64 <span class="cov8" title="1">{
-        return fsm.metaGetVal(`lastShardID`)
+// ShardID returns the ID of the last created Shard
+func (fsm *State) ShardID() uint64 <span class="cov8" title="1">{
+        return fsm.metaGetVal(`shardID`)
 }</span>
 
 func (fsm *State) replicaIncr() uint64 <span class="cov8" title="1">{
-        id := fsm.metaGetVal(`lastReplicaID`)
+        id := fsm.metaGetVal(`replicaID`)
         id++
-        fsm.metaSet(`lastReplicaID`, id, nil)
+        fsm.metaSet(`replicaID`, id, nil)
         return id
 }</span>
 
-// LastReplicaID returns the ID of the last created Replica
-func (fsm *State) LastReplicaID() uint64 <span class="cov0" title="0">{
-        return fsm.metaGetVal(`lastReplicaID`)
+// ReplicaID returns the ID of the last created Replica
+func (fsm *State) ReplicaID() uint64 <span class="cov0" title="0">{
+        return fsm.metaGetVal(`replicaID`)
 }</span>
 
 // Host returns the host with the specified ID or ok false if not found.
@@ -2088,22 +2088,22 @@ func (fsm *State) ReplicaIterateByTag(tag string, fn func(r Replica) bool) <span
 }
 
 type fsmStateMetaHeader struct {
-        Index         uint64 `json:"index"`
-        Hosts         uint64 `json:"hosts"`
-        Shards        uint64 `json:"shards"`
-        Replicas      uint64 `json:"replicas"`
-        LastReplicaID uint64 `json:"lastReplicaID"`
-        LastShardID   uint64 `json:"lastShardID"`
-        LastHostID    string `json:"lastHostID"`
+        Index     uint64 `json:"index"`
+        HostID    string `json:"hostID"`
+        Hosts     uint64 `json:"hosts"`
+        ReplicaID uint64 `json:"replicaID"`
+        Replicas  uint64 `json:"replicas"`
+        ShardID   uint64 `json:"shardID"`
+        Shards    uint64 `json:"shards"`
 }
 
 func (fsm *State) Save(w io.Writer) error <span class="cov0" title="0">{
         f := fsm.withTxn(false)
         header := fsmStateMetaHeader{
-                Index:         f.metaGetVal(`index`),
-                LastHostID:    f.metaGetDataString(`lastHostID`),
-                LastShardID:   f.metaGetVal(`lastShardID`),
-                LastReplicaID: f.metaGetVal(`lastReplicaID`),
+                Index:     f.metaGetVal(`index`),
+                HostID:    f.metaGetDataString(`hostID`),
+                ShardID:   f.metaGetVal(`shardID`),
+                ReplicaID: f.metaGetVal(`replicaID`),
         }
         f.HostIterate(func(Host) bool </span><span class="cov0" title="0">{
                 header.Hosts++
@@ -2146,9 +2146,9 @@ func (fsm *State) recover(r io.Reader) (err error) <span class="cov0" title="0">
                 return err
         }</span>
         <span class="cov0" title="0">f.metaSet(`index`, header.Index, nil)
-        f.metaSet(`lastHostID`, 0, []byte(header.LastHostID))
-        f.metaSet(`lastShardID`, header.LastShardID, nil)
-        f.metaSet(`lastReplicaID`, header.LastReplicaID, nil)
+        f.metaSet(`hostID`, 0, []byte(header.HostID))
+        f.metaSet(`shardID`, header.ShardID, nil)
+        f.metaSet(`replicaID`, header.ReplicaID, nil)
         var i uint64
         for i = 0; i &lt; header.Hosts; i++ </span><span class="cov0" title="0">{
                 var h Host
@@ -2599,7 +2599,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -5020,9 +5020,9 @@ func WithPlacementReplicas(group string, n int, tags ...string) ShardOption <spa
         }</span>
 }
 
-func WithPlacementVary(tags ...string) ShardOption <span class="cov8" title="1">{
+func WithPlacementVary(tagKeys ...string) ShardOption <span class="cov8" title="1">{
         return func(s *Shard) error </span><span class="cov8" title="1">{
-                s.Tags[`placement:vary`] = strings.Join(tags, ";")
+                s.Tags[`placement:vary`] = strings.Join(tagKeys, ";")
                 return nil
         }</span>
 }
