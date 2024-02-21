@@ -55,13 +55,13 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (77.7%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (77.5%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (75.7%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/client.go (66.7%)</option>
+				<option value="file2">github.com/logbn/zongzi/client.go (78.8%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (39.6%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (40.6%)</option>
 				
 				<option value="file4">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
 				
@@ -582,7 +582,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -601,7 +601,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                                         <span class="cov8" title="1">break</span>
                                 }
                         }
-                        <span class="cov8" title="1">if a.replicaConfig.ReplicaID &gt; 0 &amp;&amp; len(members) == len(a.peers) </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if a.replicaConfig.ReplicaID &gt; 0 &amp;&amp; len(members) == len(a.peers) </span><span class="cov8" title="1">{
                                 break</span>
                         }
                 }
@@ -814,7 +814,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -985,7 +985,7 @@ func (c *Client) Ping(ctx context.Context) (err error) <span class="cov0" title=
 
 func (c *Client) Apply(ctx context.Context, shardID uint64, cmd []byte) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         var res *internal.ApplyResponse
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC Client Apply Local: %s`, string(cmd))
                 res, err = c.agent.grpcServer.Apply(ctx, &amp;internal.ApplyRequest{
                         ShardId: shardID,
@@ -1007,7 +1007,7 @@ func (c *Client) Apply(ctx context.Context, shardID uint64, cmd []byte) (value u
 }
 
 func (c *Client) Commit(ctx context.Context, shardID uint64, cmd []byte) (err error) <span class="cov8" title="1">{
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC Client Commit Local: %s`, string(cmd))
                 _, err = c.agent.grpcServer.Commit(ctx, &amp;internal.CommitRequest{
                         ShardId: shardID,
@@ -1185,7 +1185,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
-                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
+                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov8" title="1">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
@@ -2612,7 +2612,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
