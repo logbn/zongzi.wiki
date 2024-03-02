@@ -59,9 +59,9 @@
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (70.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/client.go (66.7%)</option>
+				<option value="file2">github.com/logbn/zongzi/client.go (78.8%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm.go (39.6%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm.go (40.6%)</option>
 				
 				<option value="file4">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
 				
@@ -73,7 +73,7 @@
 				
 				<option value="file8">github.com/logbn/zongzi/grpc_server.go (59.2%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.0%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.5%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (41.3%)</option>
 				
@@ -586,7 +586,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -823,7 +823,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -1001,7 +1001,7 @@ func (c *Client) Ping(ctx context.Context) (err error) <span class="cov0" title=
 
 func (c *Client) Apply(ctx context.Context, shardID uint64, cmd []byte) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         var res *internal.ApplyResponse
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC Client Apply Local: %s`, string(cmd))
                 res, err = c.agent.grpcServer.Apply(ctx, &amp;internal.ApplyRequest{
                         ShardId: shardID,
@@ -1023,7 +1023,7 @@ func (c *Client) Apply(ctx context.Context, shardID uint64, cmd []byte) (value u
 }
 
 func (c *Client) Commit(ctx context.Context, shardID uint64, cmd []byte) (err error) <span class="cov8" title="1">{
-        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+        if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC Client Commit Local: %s`, string(cmd))
                 _, err = c.agent.grpcServer.Commit(ctx, &amp;internal.CommitRequest{
                         ShardId: shardID,
@@ -1201,7 +1201,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
-                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
+                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov8" title="1">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
@@ -2527,8 +2527,8 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
                 close(done)
         }</span>()
         <span class="cov8" title="1">select </span>{
-        case &lt;-a.ctx.Done():<span class="cov0" title="0"></span>
-        case &lt;-done:<span class="cov8" title="1"></span>
+        case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
+        case &lt;-done:<span class="cov0" title="0"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -2672,7 +2672,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
+                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -4913,9 +4913,9 @@ func (c *shardControllerManager) tick() <span class="cov8" title="1">{
                                         if err != nil </span><span class="cov0" title="0">{
                                                 hadErr = true
                                                 c.log.Warningf("Error resolving shard %d %s %s", shard.ID, shard.Name, err.Error())
-                                                c.agent.tagsSet(shard, fmt.Sprintf(`control:error=%s`, err.Error()))
-                                        }</span> else<span class="cov8" title="1"> if _, ok := shard.Tags[`control:error`]; ok </span><span class="cov0" title="0">{
-                                                c.agent.tagsRemove(shard, `control:error`)
+                                                c.agent.tagsSet(shard, fmt.Sprintf(`zongzi:controller:error=%s`, err.Error()))
+                                        }</span> else<span class="cov8" title="1"> if _, ok := shard.Tags[`zongzi:controller:error`]; ok </span><span class="cov0" title="0">{
+                                                c.agent.tagsRemove(shard, `zongzi:controller:error`)
                                         }</span>
                                         <span class="cov8" title="1">if controls.updated </span><span class="cov8" title="1">{
                                                 // We break the iterator on update in order to catch a fresh snapshot for the next shard.
