@@ -69,15 +69,15 @@
 				
 				<option value="file6">github.com/logbn/zongzi/grpc_client_pool.go (71.4%)</option>
 				
-				<option value="file7">github.com/logbn/zongzi/grpc_server.go (59.5%)</option>
+				<option value="file7">github.com/logbn/zongzi/grpc_server.go (50.3%)</option>
 				
-				<option value="file8">github.com/logbn/zongzi/host_client.go (91.4%)</option>
+				<option value="file8">github.com/logbn/zongzi/host_client.go (62.7%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.0%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.5%)</option>
 				
-				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (46.2%)</option>
+				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (41.2%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (56.2%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (49.4%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (93.9%)</option>
 				
@@ -2179,7 +2179,11 @@ func (c *grpcClientErr) Apply(ctx context.Context, in *internal.ApplyRequest, op
         return nil, c.err
 }</span>
 
-func (c *grpcClientErr) Query(ctx context.Context, in *internal.QueryRequest, opts ...grpc.CallOption) (*internal.QueryResponse, error) <span class="cov0" title="0">{
+func (c *grpcClientErr) Read(ctx context.Context, in *internal.ReadRequest, opts ...grpc.CallOption) (*internal.ReadResponse, error) <span class="cov0" title="0">{
+        return nil, c.err
+}</span>
+
+func (c *grpcClientErr) Watch(ctx context.Context, in *internal.WatchRequest, opts ...grpc.CallOption) (internal.Zongzi_WatchClient, error) <span class="cov0" title="0">{
         return nil, c.err
 }</span>
 </pre>
@@ -2248,6 +2252,7 @@ func (c *grpcClientPool) Close() <span class="cov0" title="0">{
 import (
         "context"
         "net"
+        "sync"
         "time"
 
         "google.golang.org/grpc"
@@ -2419,9 +2424,9 @@ func (s *grpcServer) Apply(ctx context.Context, req *internal.ApplyRequest) (res
         <span class="cov0" title="0">return</span>
 }
 
-func (s *grpcServer) Query(ctx context.Context, req *internal.QueryRequest) (res *internal.QueryResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Read(ctx context.Context, req *internal.ReadRequest) (res *internal.ReadResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
-        res = &amp;internal.QueryResponse{}
+        res = &amp;internal.ReadResponse{}
         query := getLookupQuery()
         query.ctx = ctx
         query.data = req.Data
@@ -2439,6 +2444,42 @@ func (s *grpcServer) Query(ctx context.Context, req *internal.QueryRequest) (res
                 releaseResult(result)
         }</span>
         <span class="cov8" title="1">return</span>
+}
+
+func (s *grpcServer) Watch(req *internal.WatchRequest, srv internal.Zongzi_WatchServer) (err error) <span class="cov0" title="0">{
+        // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
+        query := getWatchQuery()
+        query.ctx = srv.Context()
+        query.data = req.Data
+        query.result = make(chan *Result)
+        defer query.Release()
+        var done = make(chan bool)
+        var wg sync.WaitGroup
+        wg.Add(1)
+        go func() </span><span class="cov0" title="0">{
+                defer wg.Done()
+                select </span>{
+                case result := &lt;-query.result:<span class="cov0" title="0">
+                        err := srv.Send(&amp;internal.WatchResponse{
+                                Value: result.Value,
+                                Data:  result.Data,
+                        })
+                        if err != nil </span><span class="cov0" title="0">{
+                                s.agent.log.Errorf(`Error sending watch response: %s`, err.Error())
+                        }</span>
+                        <span class="cov0" title="0">releaseResult(result)</span>
+                case &lt;-done:<span class="cov0" title="0">
+                        return</span>
+                }
+        }()
+        <span class="cov0" title="0">if req.Stale </span><span class="cov0" title="0">{
+                _, err = s.agent.host.StaleRead(req.ShardId, query)
+        }</span> else<span class="cov0" title="0"> {
+                _, err = s.agent.host.SyncRead(srv.Context(), req.ShardId, query)
+        }</span>
+        <span class="cov0" title="0">close(done)
+        wg.Wait()
+        return</span>
 }
 
 func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
@@ -2487,6 +2528,7 @@ import (
         "time"
 
         "github.com/benbjohnson/clock"
+        "google.golang.org/grpc"
 
         "github.com/logbn/zongzi/internal"
 )
@@ -2495,7 +2537,7 @@ type HostClient interface {
         Ping(ctx context.Context) (t time.Duration, err error)
         Apply(ctx context.Context, shardID uint64, cmd []byte) (value uint64, data []byte, err error)
         Commit(ctx context.Context, shardID uint64, cmd []byte) (err error)
-        Query(ctx context.Context, shardID uint64, query []byte, stale ...bool) (value uint64, data []byte, err error)
+        Read(ctx context.Context, shardID uint64, query []byte, stale ...bool) (value uint64, data []byte, err error)
 }
 
 type hostclient struct {
@@ -2567,16 +2609,16 @@ func (c *hostclient) Commit(ctx context.Context, shardID uint64, cmd []byte) (er
         <span class="cov8" title="1">return</span>
 }
 
-func (c *hostclient) Query(ctx context.Context, shardID uint64, query []byte, stale ...bool) (value uint64, data []byte, err error) <span class="cov8" title="1">{
-        var res *internal.QueryResponse
+func (c *hostclient) Read(ctx context.Context, shardID uint64, query []byte, stale ...bool) (value uint64, data []byte, err error) <span class="cov8" title="1">{
+        var res *internal.ReadResponse
         if c.hostID == c.agent.HostID() </span><span class="cov8" title="1">{
-                res, err = c.agent.grpcServer.Query(ctx, &amp;internal.QueryRequest{
+                res, err = c.agent.grpcServer.Read(ctx, &amp;internal.ReadRequest{
                         ShardId: shardID,
                         Stale:   len(stale) &gt; 0 &amp;&amp; stale[0],
                         Data:    query,
                 })
         }</span> else<span class="cov8" title="1"> {
-                res, err = c.agent.grpcClientPool.get(c.hostApiAddress).Query(ctx, &amp;internal.QueryRequest{
+                res, err = c.agent.grpcClientPool.get(c.hostApiAddress).Read(ctx, &amp;internal.ReadRequest{
                         ShardId: shardID,
                         Stale:   len(stale) &gt; 0 &amp;&amp; stale[0],
                         Data:    query,
@@ -2588,6 +2630,63 @@ func (c *hostclient) Query(ctx context.Context, shardID uint64, query []byte, st
         <span class="cov8" title="1">value = res.Value
         data = res.Data
         return</span>
+}
+
+type watchServer struct {
+        grpc.ServerStream
+
+        ctx     context.Context
+        results chan&lt;- *Result
+}
+
+func newWatchServer(ctx context.Context, results chan&lt;- *Result) *watchServer <span class="cov0" title="0">{
+        return &amp;watchServer{
+                ctx:     ctx,
+                results: results,
+        }
+}</span>
+
+func (s *watchServer) Context() context.Context <span class="cov0" title="0">{
+        return s.ctx
+}</span>
+
+func (s *watchServer) Send(res *internal.WatchResponse) error <span class="cov0" title="0">{
+        s.results &lt;- &amp;Result{
+                Value: res.Value,
+                Data:  res.Data,
+        }
+        return nil
+}</span>
+
+func (c *hostclient) Watch(ctx context.Context, shardID uint64, query []byte, results chan&lt;- *Result, stale ...bool) (err error) <span class="cov0" title="0">{
+        var client internal.Zongzi_WatchClient
+        if c.hostID == c.agent.HostID() </span><span class="cov0" title="0">{
+                err = c.agent.grpcServer.Watch(&amp;internal.WatchRequest{
+                        ShardId: shardID,
+                        Stale:   len(stale) &gt; 0 &amp;&amp; stale[0],
+                        Data:    query,
+                }, newWatchServer(ctx, results))
+        }</span> else<span class="cov0" title="0"> {
+                client, err = c.agent.grpcClientPool.get(c.hostApiAddress).Watch(ctx, &amp;internal.WatchRequest{
+                        ShardId: shardID,
+                        Stale:   len(stale) &gt; 0 &amp;&amp; stale[0],
+                        Data:    query,
+                })
+                for </span><span class="cov0" title="0">{
+                        res, err := client.Recv()
+                        if err != nil </span><span class="cov0" title="0">{
+                                break</span>
+                        }
+                        <span class="cov0" title="0">results &lt;- &amp;Result{
+                                Value: res.Value,
+                                Data:  res.Data,
+                        }</span>
+                }
+        }
+        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+        <span class="cov0" title="0">return</span>
 }
 </pre>
 		
@@ -2714,7 +2813,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
+                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -2822,8 +2921,8 @@ func (c *hostController) Stop() <span class="cov8" title="1">{
 		
 		<pre class="file" id="file10" style="display: none">// Code generated by protoc-gen-go. DO NOT EDIT.
 // versions:
-//         protoc-gen-go v1.28.1
-//         protoc        v3.6.1
+//         protoc-gen-go v1.33.0
+//         protoc        v3.12.4
 // source: zongzi.proto
 
 package internal
@@ -3620,7 +3719,7 @@ func (*CommitResponse) Descriptor() ([]byte, []int) <span class="cov0" title="0"
         return file_zongzi_proto_rawDescGZIP(), []int{15}
 }</span>
 
-type QueryRequest struct {
+type ReadRequest struct {
         state         protoimpl.MessageState
         sizeCache     protoimpl.SizeCache
         unknownFields protoimpl.UnknownFields
@@ -3630,8 +3729,8 @@ type QueryRequest struct {
         Data    []byte `protobuf:"bytes,15,opt,name=data,proto3" json:"data,omitempty"`
 }
 
-func (x *QueryRequest) Reset() <span class="cov8" title="1">{
-        *x = QueryRequest{}
+func (x *ReadRequest) Reset() <span class="cov8" title="1">{
+        *x = ReadRequest{}
         if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
                 mi := &amp;file_zongzi_proto_msgTypes[16]
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3639,13 +3738,13 @@ func (x *QueryRequest) Reset() <span class="cov8" title="1">{
         }</span>
 }
 
-func (x *QueryRequest) String() string <span class="cov0" title="0">{
+func (x *ReadRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
 }</span>
 
-func (*QueryRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
+func (*ReadRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
-func (x *QueryRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
+func (x *ReadRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[16]
         if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3657,33 +3756,33 @@ func (x *QueryRequest) ProtoReflect() protoreflect.Message <span class="cov8" ti
         <span class="cov0" title="0">return mi.MessageOf(x)</span>
 }
 
-// Deprecated: Use QueryRequest.ProtoReflect.Descriptor instead.
-func (*QueryRequest) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
+// Deprecated: Use ReadRequest.ProtoReflect.Descriptor instead.
+func (*ReadRequest) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
         return file_zongzi_proto_rawDescGZIP(), []int{16}
 }</span>
 
-func (x *QueryRequest) GetShardId() uint64 <span class="cov0" title="0">{
+func (x *ReadRequest) GetShardId() uint64 <span class="cov0" title="0">{
         if x != nil </span><span class="cov0" title="0">{
                 return x.ShardId
         }</span>
         <span class="cov0" title="0">return 0</span>
 }
 
-func (x *QueryRequest) GetStale() bool <span class="cov0" title="0">{
+func (x *ReadRequest) GetStale() bool <span class="cov0" title="0">{
         if x != nil </span><span class="cov0" title="0">{
                 return x.Stale
         }</span>
         <span class="cov0" title="0">return false</span>
 }
 
-func (x *QueryRequest) GetData() []byte <span class="cov0" title="0">{
+func (x *ReadRequest) GetData() []byte <span class="cov0" title="0">{
         if x != nil </span><span class="cov0" title="0">{
                 return x.Data
         }</span>
         <span class="cov0" title="0">return nil</span>
 }
 
-type QueryResponse struct {
+type ReadResponse struct {
         state         protoimpl.MessageState
         sizeCache     protoimpl.SizeCache
         unknownFields protoimpl.UnknownFields
@@ -3692,8 +3791,8 @@ type QueryResponse struct {
         Data  []byte `protobuf:"bytes,15,opt,name=data,proto3" json:"data,omitempty"`
 }
 
-func (x *QueryResponse) Reset() <span class="cov8" title="1">{
-        *x = QueryResponse{}
+func (x *ReadResponse) Reset() <span class="cov8" title="1">{
+        *x = ReadResponse{}
         if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
                 mi := &amp;file_zongzi_proto_msgTypes[17]
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3701,13 +3800,13 @@ func (x *QueryResponse) Reset() <span class="cov8" title="1">{
         }</span>
 }
 
-func (x *QueryResponse) String() string <span class="cov0" title="0">{
+func (x *ReadResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
 }</span>
 
-func (*QueryResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
+func (*ReadResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
-func (x *QueryResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
+func (x *ReadResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[17]
         if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3719,19 +3818,137 @@ func (x *QueryResponse) ProtoReflect() protoreflect.Message <span class="cov8" t
         <span class="cov0" title="0">return mi.MessageOf(x)</span>
 }
 
-// Deprecated: Use QueryResponse.ProtoReflect.Descriptor instead.
-func (*QueryResponse) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
+// Deprecated: Use ReadResponse.ProtoReflect.Descriptor instead.
+func (*ReadResponse) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
         return file_zongzi_proto_rawDescGZIP(), []int{17}
 }</span>
 
-func (x *QueryResponse) GetValue() uint64 <span class="cov0" title="0">{
+func (x *ReadResponse) GetValue() uint64 <span class="cov0" title="0">{
         if x != nil </span><span class="cov0" title="0">{
                 return x.Value
         }</span>
         <span class="cov0" title="0">return 0</span>
 }
 
-func (x *QueryResponse) GetData() []byte <span class="cov0" title="0">{
+func (x *ReadResponse) GetData() []byte <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.Data
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+type WatchRequest struct {
+        state         protoimpl.MessageState
+        sizeCache     protoimpl.SizeCache
+        unknownFields protoimpl.UnknownFields
+
+        ShardId uint64 `protobuf:"varint,1,opt,name=shard_id,json=shardId,proto3" json:"shard_id,omitempty"`
+        Stale   bool   `protobuf:"varint,2,opt,name=stale,proto3" json:"stale,omitempty"`
+        Data    []byte `protobuf:"bytes,15,opt,name=data,proto3" json:"data,omitempty"`
+}
+
+func (x *WatchRequest) Reset() <span class="cov0" title="0">{
+        *x = WatchRequest{}
+        if protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+                mi := &amp;file_zongzi_proto_msgTypes[18]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
+
+func (x *WatchRequest) String() string <span class="cov0" title="0">{
+        return protoimpl.X.MessageStringOf(x)
+}</span>
+
+func (*WatchRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
+
+func (x *WatchRequest) ProtoReflect() protoreflect.Message <span class="cov0" title="0">{
+        mi := &amp;file_zongzi_proto_msgTypes[18]
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov0" title="0">{
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                if ms.LoadMessageInfo() == nil </span><span class="cov0" title="0">{
+                        ms.StoreMessageInfo(mi)
+                }</span>
+                <span class="cov0" title="0">return ms</span>
+        }
+        <span class="cov0" title="0">return mi.MessageOf(x)</span>
+}
+
+// Deprecated: Use WatchRequest.ProtoReflect.Descriptor instead.
+func (*WatchRequest) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
+        return file_zongzi_proto_rawDescGZIP(), []int{18}
+}</span>
+
+func (x *WatchRequest) GetShardId() uint64 <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.ShardId
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+func (x *WatchRequest) GetStale() bool <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.Stale
+        }</span>
+        <span class="cov0" title="0">return false</span>
+}
+
+func (x *WatchRequest) GetData() []byte <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.Data
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+type WatchResponse struct {
+        state         protoimpl.MessageState
+        sizeCache     protoimpl.SizeCache
+        unknownFields protoimpl.UnknownFields
+
+        Value uint64 `protobuf:"varint,1,opt,name=value,proto3" json:"value,omitempty"`
+        Data  []byte `protobuf:"bytes,15,opt,name=data,proto3" json:"data,omitempty"`
+}
+
+func (x *WatchResponse) Reset() <span class="cov0" title="0">{
+        *x = WatchResponse{}
+        if protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+                mi := &amp;file_zongzi_proto_msgTypes[19]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
+
+func (x *WatchResponse) String() string <span class="cov0" title="0">{
+        return protoimpl.X.MessageStringOf(x)
+}</span>
+
+func (*WatchResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
+
+func (x *WatchResponse) ProtoReflect() protoreflect.Message <span class="cov0" title="0">{
+        mi := &amp;file_zongzi_proto_msgTypes[19]
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov0" title="0">{
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                if ms.LoadMessageInfo() == nil </span><span class="cov0" title="0">{
+                        ms.StoreMessageInfo(mi)
+                }</span>
+                <span class="cov0" title="0">return ms</span>
+        }
+        <span class="cov0" title="0">return mi.MessageOf(x)</span>
+}
+
+// Deprecated: Use WatchResponse.ProtoReflect.Descriptor instead.
+func (*WatchResponse) Descriptor() ([]byte, []int) <span class="cov0" title="0">{
+        return file_zongzi_proto_rawDescGZIP(), []int{19}
+}</span>
+
+func (x *WatchResponse) GetValue() uint64 <span class="cov0" title="0">{
+        if x != nil </span><span class="cov0" title="0">{
+                return x.Value
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+func (x *WatchResponse) GetData() []byte <span class="cov0" title="0">{
         if x != nil </span><span class="cov0" title="0">{
                 return x.Data
         }</span>
@@ -3798,44 +4015,55 @@ var file_zongzi_proto_rawDesc = []byte{
         0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x73, 0x68,
         0x61, 0x72, 0x64, 0x49, 0x64, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20,
         0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x22, 0x10, 0x0a, 0x0e, 0x43, 0x6f, 0x6d,
-        0x6d, 0x69, 0x74, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x53, 0x0a, 0x0c, 0x51,
-        0x75, 0x65, 0x72, 0x79, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x73,
-        0x68, 0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x73,
-        0x68, 0x61, 0x72, 0x64, 0x49, 0x64, 0x12, 0x14, 0x0a, 0x05, 0x73, 0x74, 0x61, 0x6c, 0x65, 0x18,
-        0x02, 0x20, 0x01, 0x28, 0x08, 0x52, 0x05, 0x73, 0x74, 0x61, 0x6c, 0x65, 0x12, 0x12, 0x0a, 0x04,
-        0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61,
-        0x22, 0x39, 0x0a, 0x0d, 0x51, 0x75, 0x65, 0x72, 0x79, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73,
-        0x65, 0x12, 0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04,
-        0x52, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61, 0x18,
-        0x0f, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x32, 0x8e, 0x03, 0x0a, 0x06,
-        0x5a, 0x6f, 0x6e, 0x67, 0x7a, 0x69, 0x12, 0x25, 0x0a, 0x04, 0x50, 0x69, 0x6e, 0x67, 0x12, 0x0c,
-        0x2e, 0x50, 0x69, 0x6e, 0x67, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x50,
-        0x69, 0x6e, 0x67, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x28, 0x0a,
-        0x05, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x12, 0x0d, 0x2e, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x52, 0x65,
-        0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0e, 0x2e, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x52, 0x65, 0x73,
-        0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x25, 0x0a, 0x04, 0x49, 0x6e, 0x66, 0x6f, 0x12,
-        0x0c, 0x2e, 0x49, 0x6e, 0x66, 0x6f, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e,
-        0x49, 0x6e, 0x66, 0x6f, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x2e,
-        0x0a, 0x07, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x12, 0x0f, 0x2e, 0x4d, 0x65, 0x6d, 0x62,
-        0x65, 0x72, 0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x10, 0x2e, 0x4d, 0x65, 0x6d,
-        0x62, 0x65, 0x72, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x25,
-        0x0a, 0x04, 0x4a, 0x6f, 0x69, 0x6e, 0x12, 0x0c, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x71,
-        0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x73, 0x70, 0x6f,
-        0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x34, 0x0a, 0x09, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f,
-        0x69, 0x6e, 0x12, 0x11, 0x2e, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65,
-        0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x12, 0x2e, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69,
-        0x6e, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x28, 0x0a, 0x05, 0x41,
-        0x70, 0x70, 0x6c, 0x79, 0x12, 0x0d, 0x2e, 0x41, 0x70, 0x70, 0x6c, 0x79, 0x52, 0x65, 0x71, 0x75,
-        0x65, 0x73, 0x74, 0x1a, 0x0e, 0x2e, 0x41, 0x70, 0x70, 0x6c, 0x79, 0x52, 0x65, 0x73, 0x70, 0x6f,
-        0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x2b, 0x0a, 0x06, 0x43, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x12,
-        0x0e, 0x2e, 0x43, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a,
-        0x0f, 0x2e, 0x43, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65,
-        0x22, 0x00, 0x12, 0x28, 0x0a, 0x05, 0x51, 0x75, 0x65, 0x72, 0x79, 0x12, 0x0d, 0x2e, 0x51, 0x75,
-        0x65, 0x72, 0x79, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0e, 0x2e, 0x51, 0x75, 0x65,
-        0x72, 0x79, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x42, 0x22, 0x5a, 0x20,
-        0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x6c, 0x6f, 0x67, 0x62, 0x6e,
-        0x2f, 0x7a, 0x6f, 0x6e, 0x67, 0x7a, 0x69, 0x2f, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x6e, 0x61, 0x6c,
-        0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+        0x6d, 0x69, 0x74, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x52, 0x0a, 0x0b, 0x52,
+        0x65, 0x61, 0x64, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x73, 0x68,
+        0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x73, 0x68,
+        0x61, 0x72, 0x64, 0x49, 0x64, 0x12, 0x14, 0x0a, 0x05, 0x73, 0x74, 0x61, 0x6c, 0x65, 0x18, 0x02,
+        0x20, 0x01, 0x28, 0x08, 0x52, 0x05, 0x73, 0x74, 0x61, 0x6c, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64,
+        0x61, 0x74, 0x61, 0x18, 0x0f, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x22,
+        0x38, 0x0a, 0x0c, 0x52, 0x65, 0x61, 0x64, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12,
+        0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05,
+        0x76, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20,
+        0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x22, 0x53, 0x0a, 0x0c, 0x57, 0x61, 0x74,
+        0x63, 0x68, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x73, 0x68, 0x61,
+        0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x73, 0x68, 0x61,
+        0x72, 0x64, 0x49, 0x64, 0x12, 0x14, 0x0a, 0x05, 0x73, 0x74, 0x61, 0x6c, 0x65, 0x18, 0x02, 0x20,
+        0x01, 0x28, 0x08, 0x52, 0x05, 0x73, 0x74, 0x61, 0x6c, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61,
+        0x74, 0x61, 0x18, 0x0f, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x22, 0x39,
+        0x0a, 0x0d, 0x57, 0x61, 0x74, 0x63, 0x68, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12,
+        0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05,
+        0x76, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x0f, 0x20,
+        0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x32, 0xb7, 0x03, 0x0a, 0x06, 0x5a, 0x6f,
+        0x6e, 0x67, 0x7a, 0x69, 0x12, 0x25, 0x0a, 0x04, 0x50, 0x69, 0x6e, 0x67, 0x12, 0x0c, 0x2e, 0x50,
+        0x69, 0x6e, 0x67, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x50, 0x69, 0x6e,
+        0x67, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x28, 0x0a, 0x05, 0x50,
+        0x72, 0x6f, 0x62, 0x65, 0x12, 0x0d, 0x2e, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x52, 0x65, 0x71, 0x75,
+        0x65, 0x73, 0x74, 0x1a, 0x0e, 0x2e, 0x50, 0x72, 0x6f, 0x62, 0x65, 0x52, 0x65, 0x73, 0x70, 0x6f,
+        0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x25, 0x0a, 0x04, 0x49, 0x6e, 0x66, 0x6f, 0x12, 0x0c, 0x2e,
+        0x49, 0x6e, 0x66, 0x6f, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x49, 0x6e,
+        0x66, 0x6f, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x2e, 0x0a, 0x07,
+        0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x12, 0x0f, 0x2e, 0x4d, 0x65, 0x6d, 0x62, 0x65, 0x72,
+        0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x10, 0x2e, 0x4d, 0x65, 0x6d, 0x62, 0x65,
+        0x72, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x25, 0x0a, 0x04,
+        0x4a, 0x6f, 0x69, 0x6e, 0x12, 0x0c, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x71, 0x75, 0x65,
+        0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73,
+        0x65, 0x22, 0x00, 0x12, 0x34, 0x0a, 0x09, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e,
+        0x12, 0x11, 0x2e, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x65, 0x71, 0x75,
+        0x65, 0x73, 0x74, 0x1a, 0x12, 0x2e, 0x53, 0x68, 0x61, 0x72, 0x64, 0x4a, 0x6f, 0x69, 0x6e, 0x52,
+        0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x28, 0x0a, 0x05, 0x41, 0x70, 0x70,
+        0x6c, 0x79, 0x12, 0x0d, 0x2e, 0x41, 0x70, 0x70, 0x6c, 0x79, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73,
+        0x74, 0x1a, 0x0e, 0x2e, 0x41, 0x70, 0x70, 0x6c, 0x79, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73,
+        0x65, 0x22, 0x00, 0x12, 0x2b, 0x0a, 0x06, 0x43, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x12, 0x0e, 0x2e,
+        0x43, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0f, 0x2e,
+        0x43, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00,
+        0x12, 0x25, 0x0a, 0x04, 0x52, 0x65, 0x61, 0x64, 0x12, 0x0c, 0x2e, 0x52, 0x65, 0x61, 0x64, 0x52,
+        0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x0d, 0x2e, 0x52, 0x65, 0x61, 0x64, 0x52, 0x65, 0x73,
+        0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22, 0x00, 0x12, 0x2a, 0x0a, 0x05, 0x57, 0x61, 0x74, 0x63, 0x68,
+        0x12, 0x0d, 0x2e, 0x57, 0x61, 0x74, 0x63, 0x68, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a,
+        0x0e, 0x2e, 0x57, 0x61, 0x74, 0x63, 0x68, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x22,
+        0x00, 0x30, 0x01, 0x42, 0x22, 0x5a, 0x20, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f,
+        0x6d, 0x2f, 0x6c, 0x6f, 0x67, 0x62, 0x6e, 0x2f, 0x7a, 0x6f, 0x6e, 0x67, 0x7a, 0x69, 0x2f, 0x69,
+        0x6e, 0x74, 0x65, 0x72, 0x6e, 0x61, 0x6c, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -3850,7 +4078,7 @@ func file_zongzi_proto_rawDescGZIP() []byte <span class="cov0" title="0">{
         <span class="cov0" title="0">return file_zongzi_proto_rawDescData</span>
 }
 
-var file_zongzi_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_zongzi_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_zongzi_proto_goTypes = []interface{}{
         (*PingRequest)(nil),       // 0: PingRequest
         (*PingResponse)(nil),      // 1: PingResponse
@@ -3868,12 +4096,14 @@ var file_zongzi_proto_goTypes = []interface{}{
         (*ApplyResponse)(nil),     // 13: ApplyResponse
         (*CommitRequest)(nil),     // 14: CommitRequest
         (*CommitResponse)(nil),    // 15: CommitResponse
-        (*QueryRequest)(nil),      // 16: QueryRequest
-        (*QueryResponse)(nil),     // 17: QueryResponse
-        nil,                       // 18: MembersResponse.MembersEntry
+        (*ReadRequest)(nil),       // 16: ReadRequest
+        (*ReadResponse)(nil),      // 17: ReadResponse
+        (*WatchRequest)(nil),      // 18: WatchRequest
+        (*WatchResponse)(nil),     // 19: WatchResponse
+        nil,                       // 20: MembersResponse.MembersEntry
 }
 var file_zongzi_proto_depIdxs = []int32{
-        18, // 0: MembersResponse.members:type_name -&gt; MembersResponse.MembersEntry
+        20, // 0: MembersResponse.members:type_name -&gt; MembersResponse.MembersEntry
         0,  // 1: Zongzi.Ping:input_type -&gt; PingRequest
         2,  // 2: Zongzi.Probe:input_type -&gt; ProbeRequest
         4,  // 3: Zongzi.Info:input_type -&gt; InfoRequest
@@ -3882,18 +4112,20 @@ var file_zongzi_proto_depIdxs = []int32{
         10, // 6: Zongzi.ShardJoin:input_type -&gt; ShardJoinRequest
         12, // 7: Zongzi.Apply:input_type -&gt; ApplyRequest
         14, // 8: Zongzi.Commit:input_type -&gt; CommitRequest
-        16, // 9: Zongzi.Query:input_type -&gt; QueryRequest
-        1,  // 10: Zongzi.Ping:output_type -&gt; PingResponse
-        3,  // 11: Zongzi.Probe:output_type -&gt; ProbeResponse
-        5,  // 12: Zongzi.Info:output_type -&gt; InfoResponse
-        7,  // 13: Zongzi.Members:output_type -&gt; MembersResponse
-        9,  // 14: Zongzi.Join:output_type -&gt; JoinResponse
-        11, // 15: Zongzi.ShardJoin:output_type -&gt; ShardJoinResponse
-        13, // 16: Zongzi.Apply:output_type -&gt; ApplyResponse
-        15, // 17: Zongzi.Commit:output_type -&gt; CommitResponse
-        17, // 18: Zongzi.Query:output_type -&gt; QueryResponse
-        10, // [10:19] is the sub-list for method output_type
-        1,  // [1:10] is the sub-list for method input_type
+        16, // 9: Zongzi.Read:input_type -&gt; ReadRequest
+        18, // 10: Zongzi.Watch:input_type -&gt; WatchRequest
+        1,  // 11: Zongzi.Ping:output_type -&gt; PingResponse
+        3,  // 12: Zongzi.Probe:output_type -&gt; ProbeResponse
+        5,  // 13: Zongzi.Info:output_type -&gt; InfoResponse
+        7,  // 14: Zongzi.Members:output_type -&gt; MembersResponse
+        9,  // 15: Zongzi.Join:output_type -&gt; JoinResponse
+        11, // 16: Zongzi.ShardJoin:output_type -&gt; ShardJoinResponse
+        13, // 17: Zongzi.Apply:output_type -&gt; ApplyResponse
+        15, // 18: Zongzi.Commit:output_type -&gt; CommitResponse
+        17, // 19: Zongzi.Read:output_type -&gt; ReadResponse
+        19, // 20: Zongzi.Watch:output_type -&gt; WatchResponse
+        11, // [11:21] is the sub-list for method output_type
+        1,  // [1:11] is the sub-list for method input_type
         1,  // [1:1] is the sub-list for extension type_name
         1,  // [1:1] is the sub-list for extension extendee
         0,  // [0:1] is the sub-list for field type_name
@@ -4098,7 +4330,7 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
                         }
                 }
                 <span class="cov0" title="0">file_zongzi_proto_msgTypes[16].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
-                        switch v := v.(*QueryRequest); i </span>{
+                        switch v := v.(*ReadRequest); i </span>{
                         case 0:<span class="cov0" title="0">
                                 return &amp;v.state</span>
                         case 1:<span class="cov0" title="0">
@@ -4110,7 +4342,31 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
                         }
                 }
                 <span class="cov0" title="0">file_zongzi_proto_msgTypes[17].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
-                        switch v := v.(*QueryResponse); i </span>{
+                        switch v := v.(*ReadResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[18].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*WatchRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[19].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*WatchResponse); i </span>{
                         case 0:<span class="cov0" title="0">
                                 return &amp;v.state</span>
                         case 1:<span class="cov0" title="0">
@@ -4128,7 +4384,7 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
                         GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
                         RawDescriptor: file_zongzi_proto_rawDesc,
                         NumEnums:      0,
-                        NumMessages:   19,
+                        NumMessages:   21,
                         NumExtensions: 0,
                         NumServices:   1,
                 },
@@ -4145,8 +4401,8 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
 		
 		<pre class="file" id="file11" style="display: none">// Code generated by protoc-gen-go-grpc. DO NOT EDIT.
 // versions:
-// - protoc-gen-go-grpc v1.2.0
-// - protoc             v3.6.1
+// - protoc-gen-go-grpc v1.3.0
+// - protoc             v3.12.4
 // source: zongzi.proto
 
 package internal
@@ -4162,6 +4418,19 @@ import (
 // is compatible with the grpc package it is being compiled against.
 // Requires gRPC-Go v1.32.0 or later.
 const _ = grpc.SupportPackageIsVersion7
+
+const (
+        Zongzi_Ping_FullMethodName      = "/Zongzi/Ping"
+        Zongzi_Probe_FullMethodName     = "/Zongzi/Probe"
+        Zongzi_Info_FullMethodName      = "/Zongzi/Info"
+        Zongzi_Members_FullMethodName   = "/Zongzi/Members"
+        Zongzi_Join_FullMethodName      = "/Zongzi/Join"
+        Zongzi_ShardJoin_FullMethodName = "/Zongzi/ShardJoin"
+        Zongzi_Apply_FullMethodName     = "/Zongzi/Apply"
+        Zongzi_Commit_FullMethodName    = "/Zongzi/Commit"
+        Zongzi_Read_FullMethodName      = "/Zongzi/Read"
+        Zongzi_Watch_FullMethodName     = "/Zongzi/Watch"
+)
 
 // ZongziClient is the client API for Zongzi service.
 //
@@ -4188,8 +4457,10 @@ type ZongziClient interface {
         Apply(ctx context.Context, in *ApplyRequest, opts ...grpc.CallOption) (*ApplyResponse, error)
         // Commit provides unary request/response command forwarding
         Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*CommitResponse, error)
-        // Query provides unary request/response query forwarding
-        Query(ctx context.Context, in *QueryRequest, opts ...grpc.CallOption) (*QueryResponse, error)
+        // Read provides unary request/response query forwarding
+        Read(ctx context.Context, in *ReadRequest, opts ...grpc.CallOption) (*ReadResponse, error)
+        // Watch provides streaming query response forwarding
+        Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (Zongzi_WatchClient, error)
 }
 
 type zongziClient struct {
@@ -4202,7 +4473,7 @@ func NewZongziClient(cc grpc.ClientConnInterface) ZongziClient <span class="cov8
 
 func (c *zongziClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error) <span class="cov8" title="1">{
         out := new(PingResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Ping", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Ping_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4211,7 +4482,7 @@ func (c *zongziClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc.C
 
 func (c *zongziClient) Probe(ctx context.Context, in *ProbeRequest, opts ...grpc.CallOption) (*ProbeResponse, error) <span class="cov8" title="1">{
         out := new(ProbeResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Probe", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Probe_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
@@ -4220,7 +4491,7 @@ func (c *zongziClient) Probe(ctx context.Context, in *ProbeRequest, opts ...grpc
 
 func (c *zongziClient) Info(ctx context.Context, in *InfoRequest, opts ...grpc.CallOption) (*InfoResponse, error) <span class="cov8" title="1">{
         out := new(InfoResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Info", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Info_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4229,7 +4500,7 @@ func (c *zongziClient) Info(ctx context.Context, in *InfoRequest, opts ...grpc.C
 
 func (c *zongziClient) Members(ctx context.Context, in *MembersRequest, opts ...grpc.CallOption) (*MembersResponse, error) <span class="cov8" title="1">{
         out := new(MembersResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Members", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Members_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4238,7 +4509,7 @@ func (c *zongziClient) Members(ctx context.Context, in *MembersRequest, opts ...
 
 func (c *zongziClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.CallOption) (*JoinResponse, error) <span class="cov8" title="1">{
         out := new(JoinResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Join", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Join_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
@@ -4247,7 +4518,7 @@ func (c *zongziClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.C
 
 func (c *zongziClient) ShardJoin(ctx context.Context, in *ShardJoinRequest, opts ...grpc.CallOption) (*ShardJoinResponse, error) <span class="cov8" title="1">{
         out := new(ShardJoinResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/ShardJoin", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_ShardJoin_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
@@ -4256,7 +4527,7 @@ func (c *zongziClient) ShardJoin(ctx context.Context, in *ShardJoinRequest, opts
 
 func (c *zongziClient) Apply(ctx context.Context, in *ApplyRequest, opts ...grpc.CallOption) (*ApplyResponse, error) <span class="cov8" title="1">{
         out := new(ApplyResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Apply", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Apply_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4265,20 +4536,52 @@ func (c *zongziClient) Apply(ctx context.Context, in *ApplyRequest, opts ...grpc
 
 func (c *zongziClient) Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*CommitResponse, error) <span class="cov8" title="1">{
         out := new(CommitResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Commit", in, out, opts...)
+        err := c.cc.Invoke(ctx, Zongzi_Commit_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
 }
 
-func (c *zongziClient) Query(ctx context.Context, in *QueryRequest, opts ...grpc.CallOption) (*QueryResponse, error) <span class="cov8" title="1">{
-        out := new(QueryResponse)
-        err := c.cc.Invoke(ctx, "/Zongzi/Query", in, out, opts...)
+func (c *zongziClient) Read(ctx context.Context, in *ReadRequest, opts ...grpc.CallOption) (*ReadResponse, error) <span class="cov8" title="1">{
+        out := new(ReadResponse)
+        err := c.cc.Invoke(ctx, Zongzi_Read_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
+}
+
+func (c *zongziClient) Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (Zongzi_WatchClient, error) <span class="cov0" title="0">{
+        stream, err := c.cc.NewStream(ctx, &amp;Zongzi_ServiceDesc.Streams[0], Zongzi_Watch_FullMethodName, opts...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">x := &amp;zongziWatchClient{stream}
+        if err := x.ClientStream.SendMsg(in); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">if err := x.ClientStream.CloseSend(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return x, nil</span>
+}
+
+type Zongzi_WatchClient interface {
+        Recv() (*WatchResponse, error)
+        grpc.ClientStream
+}
+
+type zongziWatchClient struct {
+        grpc.ClientStream
+}
+
+func (x *zongziWatchClient) Recv() (*WatchResponse, error) <span class="cov0" title="0">{
+        m := new(WatchResponse)
+        if err := x.ClientStream.RecvMsg(m); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return m, nil</span>
 }
 
 // ZongziServer is the server API for Zongzi service.
@@ -4306,8 +4609,10 @@ type ZongziServer interface {
         Apply(context.Context, *ApplyRequest) (*ApplyResponse, error)
         // Commit provides unary request/response command forwarding
         Commit(context.Context, *CommitRequest) (*CommitResponse, error)
-        // Query provides unary request/response query forwarding
-        Query(context.Context, *QueryRequest) (*QueryResponse, error)
+        // Read provides unary request/response query forwarding
+        Read(context.Context, *ReadRequest) (*ReadResponse, error)
+        // Watch provides streaming query response forwarding
+        Watch(*WatchRequest, Zongzi_WatchServer) error
         mustEmbedUnimplementedZongziServer()
 }
 
@@ -4339,8 +4644,11 @@ func (UnimplementedZongziServer) Apply(context.Context, *ApplyRequest) (*ApplyRe
 func (UnimplementedZongziServer) Commit(context.Context, *CommitRequest) (*CommitResponse, error) <span class="cov0" title="0">{
         return nil, status.Errorf(codes.Unimplemented, "method Commit not implemented")
 }</span>
-func (UnimplementedZongziServer) Query(context.Context, *QueryRequest) (*QueryResponse, error) <span class="cov0" title="0">{
-        return nil, status.Errorf(codes.Unimplemented, "method Query not implemented")
+func (UnimplementedZongziServer) Read(context.Context, *ReadRequest) (*ReadResponse, error) <span class="cov0" title="0">{
+        return nil, status.Errorf(codes.Unimplemented, "method Read not implemented")
+}</span>
+func (UnimplementedZongziServer) Watch(*WatchRequest, Zongzi_WatchServer) error <span class="cov0" title="0">{
+        return status.Errorf(codes.Unimplemented, "method Watch not implemented")
 }</span>
 func (UnimplementedZongziServer) mustEmbedUnimplementedZongziServer() {<span class="cov0" title="0">}</span>
 
@@ -4365,7 +4673,7 @@ func _Zongzi_Ping_Handler(srv interface{}, ctx context.Context, dec func(interfa
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Ping",
+                FullMethod: Zongzi_Ping_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Ping(ctx, req.(*PingRequest))
@@ -4383,7 +4691,7 @@ func _Zongzi_Probe_Handler(srv interface{}, ctx context.Context, dec func(interf
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Probe",
+                FullMethod: Zongzi_Probe_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Probe(ctx, req.(*ProbeRequest))
@@ -4401,7 +4709,7 @@ func _Zongzi_Info_Handler(srv interface{}, ctx context.Context, dec func(interfa
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Info",
+                FullMethod: Zongzi_Info_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Info(ctx, req.(*InfoRequest))
@@ -4419,7 +4727,7 @@ func _Zongzi_Members_Handler(srv interface{}, ctx context.Context, dec func(inte
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Members",
+                FullMethod: Zongzi_Members_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Members(ctx, req.(*MembersRequest))
@@ -4437,7 +4745,7 @@ func _Zongzi_Join_Handler(srv interface{}, ctx context.Context, dec func(interfa
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Join",
+                FullMethod: Zongzi_Join_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Join(ctx, req.(*JoinRequest))
@@ -4455,7 +4763,7 @@ func _Zongzi_ShardJoin_Handler(srv interface{}, ctx context.Context, dec func(in
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/ShardJoin",
+                FullMethod: Zongzi_ShardJoin_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).ShardJoin(ctx, req.(*ShardJoinRequest))
@@ -4473,7 +4781,7 @@ func _Zongzi_Apply_Handler(srv interface{}, ctx context.Context, dec func(interf
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Apply",
+                FullMethod: Zongzi_Apply_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Apply(ctx, req.(*ApplyRequest))
@@ -4491,7 +4799,7 @@ func _Zongzi_Commit_Handler(srv interface{}, ctx context.Context, dec func(inter
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Commit",
+                FullMethod: Zongzi_Commit_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
                 return srv.(ZongziServer).Commit(ctx, req.(*CommitRequest))
@@ -4499,23 +4807,44 @@ func _Zongzi_Commit_Handler(srv interface{}, ctx context.Context, dec func(inter
         <span class="cov0" title="0">return interceptor(ctx, in, info, handler)</span>
 }
 
-func _Zongzi_Query_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov8" title="1">{
-        in := new(QueryRequest)
+func _Zongzi_Read_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov8" title="1">{
+        in := new(ReadRequest)
         if err := dec(in); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">if interceptor == nil </span><span class="cov8" title="1">{
-                return srv.(ZongziServer).Query(ctx, in)
+                return srv.(ZongziServer).Read(ctx, in)
         }</span>
         <span class="cov0" title="0">info := &amp;grpc.UnaryServerInfo{
                 Server:     srv,
-                FullMethod: "/Zongzi/Query",
+                FullMethod: Zongzi_Read_FullMethodName,
         }
         handler := func(ctx context.Context, req interface{}) (interface{}, error) </span><span class="cov0" title="0">{
-                return srv.(ZongziServer).Query(ctx, req.(*QueryRequest))
+                return srv.(ZongziServer).Read(ctx, req.(*ReadRequest))
         }</span>
         <span class="cov0" title="0">return interceptor(ctx, in, info, handler)</span>
 }
+
+func _Zongzi_Watch_Handler(srv interface{}, stream grpc.ServerStream) error <span class="cov0" title="0">{
+        m := new(WatchRequest)
+        if err := stream.RecvMsg(m); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">return srv.(ZongziServer).Watch(m, &amp;zongziWatchServer{stream})</span>
+}
+
+type Zongzi_WatchServer interface {
+        Send(*WatchResponse) error
+        grpc.ServerStream
+}
+
+type zongziWatchServer struct {
+        grpc.ServerStream
+}
+
+func (x *zongziWatchServer) Send(m *WatchResponse) error <span class="cov0" title="0">{
+        return x.ServerStream.SendMsg(m)
+}</span>
 
 // Zongzi_ServiceDesc is the grpc.ServiceDesc for Zongzi service.
 // It's only intended for direct use with grpc.RegisterService,
@@ -4557,11 +4886,17 @@ var Zongzi_ServiceDesc = grpc.ServiceDesc{
                         Handler:    _Zongzi_Commit_Handler,
                 },
                 {
-                        MethodName: "Query",
-                        Handler:    _Zongzi_Query_Handler,
+                        MethodName: "Read",
+                        Handler:    _Zongzi_Read_Handler,
                 },
         },
-        Streams:  []grpc.StreamDesc{},
+        Streams: []grpc.StreamDesc{
+                {
+                        StreamName:    "Watch",
+                        Handler:       _Zongzi_Watch_Handler,
+                        ServerStreams: true,
+                },
+        },
         Metadata: "zongzi.proto",
 }
 </pre>
@@ -4577,7 +4912,7 @@ import (
 type ShardClient interface {
         Apply(ctx context.Context, cmd []byte) (value uint64, data []byte, err error)
         Commit(ctx context.Context, cmd []byte) (err error)
-        Query(ctx context.Context, query []byte, stale ...bool) (value uint64, data []byte, err error)
+        Read(ctx context.Context, query []byte, stale ...bool) (value uint64, data []byte, err error)
 }
 
 // The shardClient
@@ -4620,7 +4955,7 @@ func (c *shardClient) Commit(ctx context.Context, cmd []byte) (err error) <span 
         <span class="cov8" title="1">return</span>
 }
 
-func (c *shardClient) Query(ctx context.Context, query []byte, stale ...bool) (value uint64, data []byte, err error) <span class="cov8" title="1">{
+func (c *shardClient) Read(ctx context.Context, query []byte, stale ...bool) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         var run bool
         if len(stale) &gt; 0 &amp;&amp; stale[0] </span><span class="cov8" title="1">{
                 c.manager.mutex.RLock()
@@ -4628,7 +4963,7 @@ func (c *shardClient) Query(ctx context.Context, query []byte, stale ...bool) (v
                 c.manager.mutex.RUnlock()
                 for ; el != nil; el = el.Next() </span><span class="cov8" title="1">{
                         run = true
-                        value, data, err = el.Value.Query(ctx, c.shardID, query)
+                        value, data, err = el.Value.Read(ctx, c.shardID, query)
                 }</span>
                 <span class="cov8" title="1">if run &amp;&amp; err == nil </span><span class="cov8" title="1">{
                         return
@@ -4638,7 +4973,7 @@ func (c *shardClient) Query(ctx context.Context, query []byte, stale ...bool) (v
         el := c.manager.clientMember[c.shardID].Front()
         c.manager.mutex.RUnlock()
         for ; el != nil; el = el.Next() </span><span class="cov8" title="1">{
-                value, data, err = el.Value.Query(ctx, c.shardID, query)
+                value, data, err = el.Value.Read(ctx, c.shardID, query)
         }</span>
         <span class="cov8" title="1">return</span>
 }
