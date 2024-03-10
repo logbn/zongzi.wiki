@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (77.6%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (76.6%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (70.0%)</option>
 				
@@ -77,11 +77,11 @@
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (45.5%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (59.0%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (58.3%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (96.7%)</option>
 				
-				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (86.1%)</option>
+				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (87.5%)</option>
 				
 				<option value="file14">github.com/logbn/zongzi/shard_client_option.go (0.0%)</option>
 				
@@ -538,19 +538,19 @@ func (a *Agent) resolvePeerGossipSeed() (gossip []string, err error) <span class
                         <span class="cov8" title="1">res, err := a.grpcClientPool.get(peerApiAddr).Probe(raftCtx(), &amp;internal.ProbeRequest{})
                         if err == nil &amp;&amp; res != nil </span><span class="cov8" title="1">{
                                 gossip = append(gossip, res.GossipAdvertiseAddress)
-                        }</span> else<span class="cov8" title="1"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov0" title="0"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
                                 a.log.Warningf("No probe response for %s %+v %v", peerApiAddr, res, err.Error())
                         }</span>
                 }
                 <span class="cov8" title="1">a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
-                if len(gossip) &lt; len(a.peers) </span><span class="cov8" title="1">{
+                if len(gossip) &lt; len(a.peers) </span><span class="cov0" title="0">{
                         select </span>{
                         case &lt;-a.ctx.Done():<span class="cov0" title="0">
                                 err = fmt.Errorf(`Cancelling findGossip (agent stopped)`)
                                 return</span>
-                        case &lt;-a.clock.After(waitPeriod):<span class="cov8" title="1"></span>
+                        case &lt;-a.clock.After(waitPeriod):<span class="cov0" title="0"></span>
                         }
-                        <span class="cov8" title="1">continue</span>
+                        <span class="cov0" title="0">continue</span>
                 }
                 <span class="cov8" title="1">break</span>
         }
@@ -610,7 +610,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -2777,7 +2777,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -4486,7 +4486,7 @@ func (c *zongziClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc.C
 func (c *zongziClient) Probe(ctx context.Context, in *ProbeRequest, opts ...grpc.CallOption) (*ProbeResponse, error) <span class="cov8" title="1">{
         out := new(ProbeResponse)
         err := c.cc.Invoke(ctx, Zongzi_Probe_FullMethodName, in, out, opts...)
-        if err != nil </span><span class="cov8" title="1">{
+        if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
@@ -5125,11 +5125,11 @@ func (c *shardClientManager) tick() <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if replica.IsNonVoting </span><span class="cov8" title="1">{
                                         replicas = append(replicas, hostClientPing{ping.Nanoseconds(), client})
                                 }</span> else<span class="cov8" title="1"> {
-                                        members = append(replicas, hostClientPing{ping.Nanoseconds(), client})
+                                        members = append(members, hostClientPing{ping.Nanoseconds(), client})
                                 }</span>
                                 <span class="cov8" title="1">return true</span>
                         })
-                        <span class="cov8" title="1">slices.SortFunc(members, func(a, b hostClientPing) int </span><span class="cov0" title="0">{ return cmp.Compare(a.ping, b.ping) }</span>)
+                        <span class="cov8" title="1">slices.SortFunc(members, func(a, b hostClientPing) int </span><span class="cov8" title="1">{ return cmp.Compare(a.ping, b.ping) }</span>)
                         <span class="cov8" title="1">slices.SortFunc(replicas, func(a, b hostClientPing) int </span><span class="cov8" title="1">{ return cmp.Compare(a.ping, b.ping) }</span>)
                         <span class="cov8" title="1">newMembers := orderedmap.NewOrderedMap[int64, HostClient]()
                         for _, item := range members </span><span class="cov8" title="1">{
