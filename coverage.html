@@ -59,7 +59,7 @@
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (70.0%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (40.6%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (39.6%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
 				
@@ -73,7 +73,7 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (92.2%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.5%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.0%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (45.5%)</option>
 				
@@ -1126,7 +1126,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
-                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov8" title="1">{
+                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
@@ -2499,8 +2499,8 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
                 close(done)
         }</span>()
         <span class="cov8" title="1">select </span>{
-        case &lt;-a.ctx.Done():<span class="cov0" title="0"></span>
-        case &lt;-done:<span class="cov8" title="1"></span>
+        case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
+        case &lt;-done:<span class="cov0" title="0"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -2814,7 +2814,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
