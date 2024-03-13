@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (77.8%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (77.6%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (70.0%)</option>
 				
@@ -77,11 +77,11 @@
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (45.5%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (59.0%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (58.3%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (96.7%)</option>
 				
-				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (87.5%)</option>
+				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (84.7%)</option>
 				
 				<option value="file14">github.com/logbn/zongzi/shard_client_option.go (0.0%)</option>
 				
@@ -845,7 +845,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -4475,7 +4475,7 @@ func NewZongziClient(cc grpc.ClientConnInterface) ZongziClient <span class="cov8
 func (c *zongziClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error) <span class="cov8" title="1">{
         out := new(PingResponse)
         err := c.cc.Invoke(ctx, Zongzi_Ping_FullMethodName, in, out, opts...)
-        if err != nil </span><span class="cov8" title="1">{
+        if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
@@ -5114,7 +5114,7 @@ func (c *shardClientManager) tick() <span class="cov8" title="1">{
                                         ctx, cancel := context.WithTimeout(c.ctx, time.Second)
                                         defer cancel()
                                         ping, err = client.Ping(ctx)
-                                        if err != nil </span><span class="cov8" title="1">{
+                                        if err != nil </span><span class="cov0" title="0">{
                                                 c.log.Warningf(`Unable to ping host in shard client manager: %s`, err.Error())
                                                 return true
                                         }</span>
