@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (72.7%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (73.4%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (70.0%)</option>
 				
@@ -73,11 +73,11 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (92.2%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.0%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.5%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (45.5%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (58.3%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (59.0%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (96.7%)</option>
 				
@@ -577,19 +577,19 @@ func (a *Agent) resolvePeerGossipSeed() (gossip []string, err error) <span class
                         <span class="cov8" title="1">res, err := a.grpcClientPool.get(peerApiAddr).Probe(raftCtx(), &amp;internal.ProbeRequest{})
                         if err == nil &amp;&amp; res != nil </span><span class="cov8" title="1">{
                                 gossip = append(gossip, res.GossipAdvertiseAddress)
-                        }</span> else<span class="cov0" title="0"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov8" title="1"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
                                 a.log.Warningf("No probe response for %s %+v %v", peerApiAddr, res, err.Error())
                         }</span>
                 }
                 <span class="cov8" title="1">a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
-                if len(gossip) &lt; len(a.peers) </span><span class="cov0" title="0">{
+                if len(gossip) &lt; len(a.peers) </span><span class="cov8" title="1">{
                         select </span>{
                         case &lt;-a.ctx.Done():<span class="cov0" title="0">
                                 err = fmt.Errorf(`Cancelling findGossip (agent stopped)`)
                                 return</span>
-                        case &lt;-a.clock.After(waitPeriod):<span class="cov0" title="0"></span>
+                        case &lt;-a.clock.After(waitPeriod):<span class="cov8" title="1"></span>
                         }
-                        <span class="cov0" title="0">continue</span>
+                        <span class="cov8" title="1">continue</span>
                 }
                 <span class="cov8" title="1">break</span>
         }
@@ -649,7 +649,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -886,7 +886,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -2881,7 +2881,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
+                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -4561,7 +4561,7 @@ func (c *zongziClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc.C
 func (c *zongziClient) Probe(ctx context.Context, in *ProbeRequest, opts ...grpc.CallOption) (*ProbeResponse, error) <span class="cov8" title="1">{
         out := new(ProbeResponse)
         err := c.cc.Invoke(ctx, Zongzi_Probe_FullMethodName, in, out, opts...)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
