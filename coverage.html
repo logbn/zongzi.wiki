@@ -59,7 +59,7 @@
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (49.2%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (37.4%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (38.4%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (47.1%)</option>
 				
@@ -1216,7 +1216,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
-                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
+                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov8" title="1">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
