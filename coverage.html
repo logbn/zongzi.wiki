@@ -55,11 +55,11 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (72.7%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (72.9%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (49.2%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (38.4%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (37.4%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (47.1%)</option>
 				
@@ -73,7 +73,7 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.5%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.0%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (41.9%)</option>
 				
@@ -649,7 +649,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -1216,7 +1216,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
-                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov8" title="1">{
+                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
@@ -2566,7 +2566,7 @@ func (s *grpcServer) Read(ctx context.Context, req *internal.ReadRequest) (res *
         <span class="cov8" title="1">if result, ok := r.(*Result); ok &amp;&amp; result != nil </span><span class="cov8" title="1">{
                 res.Value = result.Value
                 res.Data = result.Data
-                releaseResult(result)
+                ReleaseResult(result)
         }</span>
         <span class="cov8" title="1">return</span>
 }
@@ -2593,7 +2593,7 @@ func (s *grpcServer) Watch(req *internal.WatchRequest, srv internal.Internal_Wat
                                 if err != nil </span><span class="cov0" title="0">{
                                         s.agent.log.Errorf(`Error sending watch response: %s`, err.Error())
                                 }</span>
-                                <span class="cov8" title="1">releaseResult(result)</span>
+                                <span class="cov8" title="1">ReleaseResult(result)</span>
                         case &lt;-done:<span class="cov8" title="1">
                                 return</span>
                         }
@@ -2911,7 +2911,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -2950,7 +2950,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -5500,7 +5500,7 @@ func (c *shardClientManager) tick() <span class="cov8" title="1">{
                 })
         })
         <span class="cov8" title="1">if err == nil &amp;&amp; shardCount &gt; 0 </span><span class="cov8" title="1">{
-                c.log.Infof("%s Shard client manager updated. hosts: %d shards: %d replicas: %d time: %vms", c.agent.HostID(), len(pings), shardCount, replicaCount, int(c.clock.Since(start)/time.Millisecond))
+                c.log.Infof("%s Shard client manager updated. hosts: %d shards: %d replicas: %d time: %vms", c.agent.HostID(), len(pings), shardCount, replicaCount, float64(c.clock.Since(start)/time.Microsecond)/1000)
                 c.index = index
         }</span>
         <span class="cov8" title="1">return</span>
@@ -6417,7 +6417,7 @@ func newWatchQuery(ctx context.Context, data []byte, result chan *Result) (q *wa
 
 var resultPool = sync.Pool{New: func() any <span class="cov0" title="0">{ return &amp;Result{} }</span>}
 
-func releaseResult(r *Result) <span class="cov8" title="1">{
+func ReleaseResult(r *Result) <span class="cov8" title="1">{
         r.Value = 0
         r.Data = r.Data[:0]
         resultPool.Put(r)
