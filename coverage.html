@@ -73,7 +73,7 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.5%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.0%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (41.9%)</option>
 				
@@ -2919,7 +2919,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -2958,7 +2958,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
