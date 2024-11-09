@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (74.1%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (74.6%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (58.0%)</option>
 				
@@ -73,11 +73,11 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.8%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.3%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (53.7%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (54.7%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (55.3%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (72.9%)</option>
 				
@@ -91,7 +91,7 @@
 				
 				<option value="file17">github.com/logbn/zongzi/shard_controls.go (55.6%)</option>
 				
-				<option value="file18">github.com/logbn/zongzi/shard_option.go (100.0%)</option>
+				<option value="file18">github.com/logbn/zongzi/shard_option.go (83.3%)</option>
 				
 				<option value="file19">github.com/logbn/zongzi/state_machine.go (83.3%)</option>
 				
@@ -203,6 +203,93 @@ func NewAgent(clusterName string, peers []string, opts ...AgentOption) (a *Agent
         return a, nil</span>
 }
 
+// Client returns a client for a specific shard.
+// It will send writes to the nearest member and send reads to the nearest replica (by ping).
+func (a *Agent) Client(shardID uint64) (c ShardClient) <span class="cov8" title="1">{
+        c, _ = newClient(a.clientManager, shardID)
+        return
+}</span>
+
+// ShardCreate creates a new shard. If shard name option is provided and shard exists, found shard is returned.
+func (a *Agent) ShardCreate(ctx context.Context, uri string, opts ...ShardOption) (shard Shard, created bool, err error) <span class="cov8" title="1">{
+        shard = Shard{
+                Status: ShardStatus_New,
+                Type:   uri,
+                Tags:   map[string]string{},
+        }
+        for _, opt := range opts </span><span class="cov8" title="1">{
+                if err = opt(&amp;shard); err != nil </span><span class="cov0" title="0">{
+                        return
+                }</span>
+        }
+        <span class="cov8" title="1">if len(shard.Name) &gt; 0 </span><span class="cov8" title="1">{
+                var ok bool
+                var found Shard
+                a.State(ctx, func(state *State) </span><span class="cov8" title="1">{
+                        found, ok = state.ShardFindByName(shard.Name)
+                }</span>)
+                <span class="cov8" title="1">if ok </span><span class="cov0" title="0">{
+                        shard = found
+                        return
+                }</span>
+        }
+        <span class="cov8" title="1">res, err := a.primePropose(newCmdShardPost(shard))
+        if err != nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+        <span class="cov8" title="1">shard.ID = res.Value
+        created = true
+        a.log.Infof("Shard created %s, %d, %s", uri, shard.ID, shard.Name)
+        return</span>
+}
+
+// ShardDelete deletes a shard.
+func (a *Agent) ShardDelete(ctx context.Context, id uint64) (err error) <span class="cov0" title="0">{
+        res, err := a.primePropose(newCmdShardDel(id))
+        if err != nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+        <span class="cov0" title="0">if res.Value == 0 </span><span class="cov0" title="0">{
+                err = fmt.Errorf("Error deleting shard %d: %s", id, string(res.Data))
+                return
+        }</span>
+        <span class="cov0" title="0">a.log.Infof("Shard deleted (%d)", id)
+        return</span>
+}
+
+// ShardFind returns a shard by id.
+func (a *Agent) ShardFind(ctx context.Context, id uint64) (shard Shard, err error) <span class="cov0" title="0">{
+        err = a.State(ctx, func(state *State) </span><span class="cov0" title="0">{
+                shard, _ = state.Shard(id)
+        }</span>)
+        <span class="cov0" title="0">return</span>
+}
+
+// ShardUpdate creates a new shard. If shard name option is provided and shard exists, found shard is returned.
+func (a *Agent) ShardUpdate(ctx context.Context, id uint64, opts ...ShardOption) (shard Shard, err error) <span class="cov0" title="0">{
+        var found Shard
+        var ok bool
+        a.State(ctx, func(state *State) </span><span class="cov0" title="0">{
+                found, ok = state.Shard(id)
+        }</span>)
+        <span class="cov0" title="0">if !ok </span><span class="cov0" title="0">{
+                err = ErrShardNotFound
+                return
+        }</span>
+        <span class="cov0" title="0">for _, opt := range opts </span><span class="cov0" title="0">{
+                opt(&amp;found)
+        }</span>
+        <span class="cov0" title="0">shard = found
+        res, err := a.primePropose(newCmdShardPut(shard))
+        if err != nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+        <span class="cov0" title="0">shard.ID = res.Value
+        a.log.Infof("Shard updated (%d)", id)
+        return</span>
+}
+
+// Start starts the agent, bootstrapping the cluster if required.
 func (a *Agent) Start(ctx context.Context) (err error) <span class="cov8" title="1">{
         var init bool
         defer func() </span><span class="cov8" title="1">{
@@ -325,31 +412,6 @@ func (a *Agent) Start(ctx context.Context) (err error) <span class="cov8" title=
         <span class="cov8" title="1">return</span>
 }
 
-// hostClient returns a Client for a specific host.
-func (a *Agent) hostClient(hostID string) (c hostClient) <span class="cov8" title="1">{
-        a.State(a.ctx, func(s *State) </span><span class="cov8" title="1">{
-                host, ok := s.Host(hostID)
-                if ok </span><span class="cov8" title="1">{
-                        c = newhostClient(a, host)
-                }</span>
-        })
-        <span class="cov8" title="1">return</span>
-}
-
-// GetClient returns a client for a specific shard.
-// It will send writes to the nearest member and send reads to the nearest replica (by ping).
-func (a *Agent) GetClient(shardID uint64) (c ShardClient) <span class="cov8" title="1">{
-        c, _ = newClient(a.clientManager, shardID)
-        return
-}</span>
-
-// Status returns the agent status
-func (a *Agent) Status() AgentStatus <span class="cov8" title="1">{
-        a.mutex.RLock()
-        defer a.mutex.RUnlock()
-        return a.status
-}</span>
-
 // State executes a callback function passing a snapshot of the cluster state.
 //
 //        err := agent.State(ctx, func(s *State) error {
@@ -378,85 +440,6 @@ func (a *Agent) State(ctx context.Context, fn func(*State)) (err error) <span cl
         return</span>
 }
 
-// ShardCreate creates a new shard. If shard name option is provided and shard exists, found shard is returned.
-func (a *Agent) ShardCreate(ctx context.Context, uri string, opts ...ShardOption) (shard Shard, created bool, err error) <span class="cov8" title="1">{
-        shard = Shard{
-                Status: ShardStatus_New,
-                Type:   uri,
-                Tags:   map[string]string{},
-        }
-        for _, opt := range opts </span><span class="cov8" title="1">{
-                if err = opt(&amp;shard); err != nil </span><span class="cov0" title="0">{
-                        return
-                }</span>
-        }
-        <span class="cov8" title="1">if len(shard.Name) &gt; 0 </span><span class="cov8" title="1">{
-                var ok bool
-                var found Shard
-                a.State(ctx, func(state *State) </span><span class="cov8" title="1">{
-                        found, ok = state.ShardFindByName(shard.Name)
-                }</span>)
-                <span class="cov8" title="1">if ok </span><span class="cov0" title="0">{
-                        shard = found
-                        return
-                }</span>
-        }
-        <span class="cov8" title="1">res, err := a.primePropose(newCmdShardPost(shard))
-        if err != nil </span><span class="cov0" title="0">{
-                return
-        }</span>
-        <span class="cov8" title="1">shard.ID = res.Value
-        created = true
-        a.log.Infof("Shard created %s, %d, %s", uri, shard.ID, shard.Name)
-        return</span>
-}
-
-// ShardDelete deletes a shard.
-func (a *Agent) ShardDelete(ctx context.Context, id uint64) (err error) <span class="cov0" title="0">{
-        res, err := a.primePropose(newCmdShardDel(id))
-        if err != nil </span><span class="cov0" title="0">{
-                return
-        }</span>
-        <span class="cov0" title="0">if res.Value == 0 </span><span class="cov0" title="0">{
-                err = fmt.Errorf("Error deleting shard %d: %s", id, string(res.Data))
-                return
-        }</span>
-        <span class="cov0" title="0">a.log.Infof("Shard deleted (%d)", id)
-        return</span>
-}
-
-// ShardFind returns a shard by id.
-func (a *Agent) ShardFind(ctx context.Context, id uint64) (shard Shard, err error) <span class="cov0" title="0">{
-        err = a.State(ctx, func(state *State) </span><span class="cov0" title="0">{
-                shard, _ = state.Shard(id)
-        }</span>)
-        <span class="cov0" title="0">return</span>
-}
-
-// ShardUpdate creates a new shard. If shard name option is provided and shard exists, found shard is returned.
-func (a *Agent) ShardUpdate(ctx context.Context, id uint64, opts ...ShardOption) (shard Shard, err error) <span class="cov0" title="0">{
-        var found Shard
-        var ok bool
-        a.State(ctx, func(state *State) </span><span class="cov0" title="0">{
-                found, ok = state.ShardFindByName(shard.Name)
-        }</span>)
-        <span class="cov0" title="0">if !ok </span><span class="cov0" title="0">{
-                err = ErrShardNotFound
-                return
-        }</span>
-        <span class="cov0" title="0">for _, opt := range opts </span><span class="cov0" title="0">{
-                opt(&amp;found)
-        }</span>
-        <span class="cov0" title="0">shard = found
-        res, err := a.primePropose(newCmdShardPut(shard))
-        if err != nil </span><span class="cov0" title="0">{
-                return
-        }</span>
-        <span class="cov0" title="0">shard.ID = res.Value
-        a.log.Infof("Shard updated (%d)", id)
-        return</span>
-}
-
 // StateMachineRegister registers a non-persistent shard type. Call before Starting agent.
 func (a *Agent) StateMachineRegister(uri string, factory any, config ...ReplicaConfig) (err error) <span class="cov8" title="1">{
         cfg := DefaultReplicaConfig
@@ -479,15 +462,14 @@ func (a *Agent) StateMachineRegister(uri string, factory any, config ...ReplicaC
         return</span>
 }
 
-// hFostID returns host ID if host is initialized, otherwise empty string.
-func (a *Agent) hostID() (id string) <span class="cov8" title="1">{
-        if a.host != nil </span><span class="cov8" title="1">{
-                return a.host.ID()
-        }</span>
-        <span class="cov8" title="1">return ""</span>
-}
+// Status returns the agent status.
+func (a *Agent) Status() AgentStatus <span class="cov8" title="1">{
+        a.mutex.RLock()
+        defer a.mutex.RUnlock()
+        return a.status
+}</span>
 
-// Stop stops the agent
+// Stop stops the agent.
 func (a *Agent) Stop() <span class="cov8" title="1">{
         a.controllerManager.Stop()
         a.hostController.Stop()
@@ -498,6 +480,25 @@ func (a *Agent) Stop() <span class="cov8" title="1">{
         }</span>
         <span class="cov8" title="1">a.wg.Wait()
         a.setStatus(AgentStatus_Stopped)</span>
+}
+
+// hostID returns host ID if host is initialized, otherwise empty string.
+func (a *Agent) hostID() (id string) <span class="cov8" title="1">{
+        if a.host != nil </span><span class="cov8" title="1">{
+                return a.host.ID()
+        }</span>
+        <span class="cov8" title="1">return ""</span>
+}
+
+// hostClient returns a Client for a specific host.
+func (a *Agent) hostClient(hostID string) (c hostClient) <span class="cov8" title="1">{
+        a.State(a.ctx, func(s *State) </span><span class="cov8" title="1">{
+                host, ok := s.Host(hostID)
+                if ok </span><span class="cov8" title="1">{
+                        c = newhostClient(a, host)
+                }</span>
+        })
+        <span class="cov8" title="1">return</span>
 }
 
 // tagsSet sets tags on an item (Host, Shard or Replica). Overwrites if tag is already present.
@@ -566,19 +567,19 @@ func (a *Agent) resolvePeerGossipSeed() (gossip []string, err error) <span class
                         <span class="cov8" title="1">res, err := a.grpcClientPool.get(peerApiAddr).Probe(raftCtx(), &amp;internal.ProbeRequest{})
                         if err == nil &amp;&amp; res != nil </span><span class="cov8" title="1">{
                                 gossip = append(gossip, res.GossipAdvertiseAddress)
-                        }</span> else<span class="cov0" title="0"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov8" title="1"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
                                 a.log.Warningf("No probe response for %s %+v %v", peerApiAddr, res, err.Error())
                         }</span>
                 }
                 <span class="cov8" title="1">a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
-                if len(gossip) &lt; len(a.peers) </span><span class="cov0" title="0">{
+                if len(gossip) &lt; len(a.peers) </span><span class="cov8" title="1">{
                         select </span>{
                         case &lt;-a.ctx.Done():<span class="cov0" title="0">
                                 err = fmt.Errorf(`Cancelling findGossip (agent stopped)`)
                                 return</span>
-                        case &lt;-a.clock.After(waitPeriod):<span class="cov0" title="0"></span>
+                        case &lt;-a.clock.After(waitPeriod):<span class="cov8" title="1"></span>
                         }
-                        <span class="cov0" title="0">continue</span>
+                        <span class="cov8" title="1">continue</span>
                 }
                 <span class="cov8" title="1">break</span>
         }
@@ -638,7 +639,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -853,7 +854,6 @@ func (a *Agent) primeInit(members map[uint64]string) (err error) <span class="co
                         return
                 }</span>
         }
-
         <span class="cov8" title="1">return</span>
 }
 
@@ -2630,42 +2630,40 @@ import (
 )
 
 type hostClient struct {
-        agent          *Agent
-        clock          clock.Clock
-        hostApiAddress string
-        hostID         string
+        agent *Agent
+        clock clock.Clock
+        host  Host
 }
 
 func newhostClient(a *Agent, host Host) hostClient <span class="cov8" title="1">{
         return hostClient{
-                agent:          a,
-                clock:          clock.New(),
-                hostApiAddress: host.ApiAddress,
-                hostID:         host.ID,
+                agent: a,
+                clock: clock.New(),
+                host:  host,
         }
 }</span>
 
 func (c *hostClient) Ping(ctx context.Context) (t time.Duration, err error) <span class="cov8" title="1">{
-        if c.hostID == c.agent.hostID() </span><span class="cov8" title="1">{
+        if c.host.ID == c.agent.hostID() </span><span class="cov8" title="1">{
                 return
         }</span>
         <span class="cov8" title="1">start := c.clock.Now()
-        _, err = c.agent.grpcClientPool.get(c.hostApiAddress).Ping(ctx, &amp;internal.PingRequest{})
+        _, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Ping(ctx, &amp;internal.PingRequest{})
         t = c.clock.Since(start)
         return</span>
 }
 
 func (c *hostClient) ReadIndex(ctx context.Context, shardID uint64) (err error) <span class="cov0" title="0">{
-        if c.hostID == c.agent.hostID() </span><span class="cov0" title="0">{
+        if c.host.ID == c.agent.hostID() </span><span class="cov0" title="0">{
                 return
         }</span>
-        <span class="cov0" title="0">_, err = c.agent.grpcClientPool.get(c.hostApiAddress).Index(ctx, &amp;internal.IndexRequest{ShardId: shardID})
+        <span class="cov0" title="0">_, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Index(ctx, &amp;internal.IndexRequest{ShardId: shardID})
         return</span>
 }
 
 func (c *hostClient) Apply(ctx context.Context, shardID uint64, cmd []byte) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         var res *internal.ApplyResponse
-        if c.hostID == c.agent.hostID() </span><span class="cov8" title="1">{
+        if c.host.ID == c.agent.hostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC hostClient Apply Local: %s`, string(cmd))
                 res, err = c.agent.grpcServer.Apply(ctx, &amp;internal.ApplyRequest{
                         ShardId: shardID,
@@ -2673,7 +2671,7 @@ func (c *hostClient) Apply(ctx context.Context, shardID uint64, cmd []byte) (val
                 })
         }</span> else<span class="cov8" title="1"> {
                 c.agent.log.Debugf(`gRPC hostClient Apply Remote: %s`, string(cmd))
-                res, err = c.agent.grpcClientPool.get(c.hostApiAddress).Apply(ctx, &amp;internal.ApplyRequest{
+                res, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Apply(ctx, &amp;internal.ApplyRequest{
                         ShardId: shardID,
                         Data:    cmd,
                 })
@@ -2687,7 +2685,7 @@ func (c *hostClient) Apply(ctx context.Context, shardID uint64, cmd []byte) (val
 }
 
 func (c *hostClient) Commit(ctx context.Context, shardID uint64, cmd []byte) (err error) <span class="cov8" title="1">{
-        if c.hostID == c.agent.hostID() </span><span class="cov8" title="1">{
+        if c.host.ID == c.agent.hostID() </span><span class="cov8" title="1">{
                 c.agent.log.Debugf(`gRPC hostClient Commit Local: %s`, string(cmd))
                 _, err = c.agent.grpcServer.Commit(ctx, &amp;internal.CommitRequest{
                         ShardId: shardID,
@@ -2695,7 +2693,7 @@ func (c *hostClient) Commit(ctx context.Context, shardID uint64, cmd []byte) (er
                 })
         }</span> else<span class="cov8" title="1"> {
                 c.agent.log.Debugf(`gRPC hostClient Commit Remote: %s`, string(cmd))
-                _, err = c.agent.grpcClientPool.get(c.hostApiAddress).Commit(ctx, &amp;internal.CommitRequest{
+                _, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Commit(ctx, &amp;internal.CommitRequest{
                         ShardId: shardID,
                         Data:    cmd,
                 })
@@ -2708,14 +2706,14 @@ func (c *hostClient) Commit(ctx context.Context, shardID uint64, cmd []byte) (er
 
 func (c *hostClient) Read(ctx context.Context, shardID uint64, query []byte, stale bool) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         var res *internal.ReadResponse
-        if c.hostID == c.agent.hostID() </span><span class="cov8" title="1">{
+        if c.host.ID == c.agent.hostID() </span><span class="cov8" title="1">{
                 res, err = c.agent.grpcServer.Read(ctx, &amp;internal.ReadRequest{
                         ShardId: shardID,
                         Stale:   stale,
                         Data:    query,
                 })
         }</span> else<span class="cov8" title="1"> {
-                res, err = c.agent.grpcClientPool.get(c.hostApiAddress).Read(ctx, &amp;internal.ReadRequest{
+                res, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Read(ctx, &amp;internal.ReadRequest{
                         ShardId: shardID,
                         Stale:   stale,
                         Data:    query,
@@ -2757,14 +2755,14 @@ func (s *watchServer) Send(res *internal.WatchResponse) error <span class="cov8"
 
 func (c *hostClient) Watch(ctx context.Context, shardID uint64, query []byte, results chan&lt;- *Result, stale bool) (err error) <span class="cov8" title="1">{
         var client internal.Internal_WatchClient
-        if c.hostID == c.agent.hostID() </span><span class="cov8" title="1">{
+        if c.host.ID == c.agent.hostID() </span><span class="cov8" title="1">{
                 err = c.agent.grpcServer.Watch(&amp;internal.WatchRequest{
                         ShardId: shardID,
                         Stale:   stale,
                         Data:    query,
                 }, newWatchServer(ctx, results))
         }</span> else<span class="cov8" title="1"> {
-                client, err = c.agent.grpcClientPool.get(c.hostApiAddress).Watch(ctx, &amp;internal.WatchRequest{
+                client, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Watch(ctx, &amp;internal.WatchRequest{
                         ShardId: shardID,
                         Stale:   stale,
                         Data:    query,
@@ -2913,7 +2911,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -4410,7 +4408,7 @@ func (c *internalClient) Probe(ctx context.Context, in *ProbeRequest, opts ...gr
         cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(ProbeResponse)
         err := c.cc.Invoke(ctx, Internal_Probe_FullMethodName, in, out, cOpts...)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
@@ -5698,6 +5696,13 @@ func WithPlacementCover(tagKeys ...string) ShardOption <span class="cov8" title=
                 return nil
         }</span>
 }
+
+func WithTag(k string, v any) ShardOption <span class="cov0" title="0">{
+        return func(s *Shard) error </span><span class="cov0" title="0">{
+                s.Tags[k] = fmt.Sprintf(`%v`, v)
+                return nil
+        }</span>
+}
 </pre>
 		
 		<pre class="file" id="file19" style="display: none">package zongzi
@@ -6008,6 +6013,8 @@ var (
         ErrReplicaNotFound   = fmt.Errorf("Replica not found")
         ErrShardExists       = fmt.Errorf(`Shard already exists`)
         ErrShardNotFound     = fmt.Errorf(`Shard not found`)
+
+        ErrInvalidNumberOfArguments = fmt.Errorf(`Invalid number of arguments`)
 
         // ErrClusterNameInvalid indicates that the clusterName is invalid
         // Base36 supports only lowercase alphanumeric characters
