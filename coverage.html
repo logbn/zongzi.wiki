@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (74.8%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (73.1%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (58.0%)</option>
 				
@@ -73,11 +73,11 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (85.8%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.3%)</option>
 				
-				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (53.7%)</option>
+				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (42.3%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (55.3%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (53.2%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (72.9%)</option>
 				
@@ -567,19 +567,19 @@ func (a *Agent) resolvePeerGossipSeed() (gossip []string, err error) <span class
                         <span class="cov8" title="1">res, err := a.grpcClientPool.get(peerApiAddr).Probe(raftCtx(), &amp;internal.ProbeRequest{})
                         if err == nil &amp;&amp; res != nil </span><span class="cov8" title="1">{
                                 gossip = append(gossip, res.GossipAdvertiseAddress)
-                        }</span> else<span class="cov8" title="1"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
+                        }</span> else<span class="cov0" title="0"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
                                 a.log.Warningf("No probe response for %s %+v %v", peerApiAddr, res, err.Error())
                         }</span>
                 }
                 <span class="cov8" title="1">a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
-                if len(gossip) &lt; len(a.peers) </span><span class="cov8" title="1">{
+                if len(gossip) &lt; len(a.peers) </span><span class="cov0" title="0">{
                         select </span>{
                         case &lt;-a.ctx.Done():<span class="cov0" title="0">
                                 err = fmt.Errorf(`Cancelling findGossip (agent stopped)`)
                                 return</span>
-                        case &lt;-a.clock.After(waitPeriod):<span class="cov8" title="1"></span>
+                        case &lt;-a.clock.After(waitPeriod):<span class="cov0" title="0"></span>
                         }
-                        <span class="cov8" title="1">continue</span>
+                        <span class="cov0" title="0">continue</span>
                 }
                 <span class="cov8" title="1">break</span>
         }
@@ -639,7 +639,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -773,8 +773,8 @@ func (a *Agent) joinPrimeReplica(hostID string, shardID uint64, isNonVoting bool
                 }</span>
         }
         <span class="cov8" title="1">a.State(a.ctx, func(s *State) </span><span class="cov8" title="1">{
-                s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov8" title="1">{
-                        if r.ShardID == shardID </span><span class="cov8" title="1">{
+                s.ReplicaIterateByHostID(host.ID, func(r Replica) bool </span><span class="cov0" title="0">{
+                        if r.ShardID == shardID </span><span class="cov0" title="0">{
                                 replicaID = r.ID
                                 return false
                         }</span>
@@ -2596,7 +2596,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         }</span>()
         <span class="cov8" title="1">select </span>{
         case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
-        case &lt;-done:<span class="cov8" title="1"></span>
+        case &lt;-done:<span class="cov0" title="0"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -2872,7 +2872,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -2911,7 +2911,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -3020,7 +3020,7 @@ func (c *hostController) Stop() <span class="cov8" title="1">{
 		
 		<pre class="file" id="file10" style="display: none">// Code generated by protoc-gen-go. DO NOT EDIT.
 // versions:
-//         protoc-gen-go v1.35.1
+//         protoc-gen-go v1.33.0
 //         protoc        v3.12.4
 // source: zongzi.proto
 
@@ -3048,10 +3048,12 @@ type PingRequest struct {
 
 func (x *PingRequest) Reset() <span class="cov8" title="1">{
         *x = PingRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[0]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[0]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *PingRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3061,7 +3063,7 @@ func (*PingRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *PingRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[0]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3084,10 +3086,12 @@ type PingResponse struct {
 
 func (x *PingResponse) Reset() <span class="cov8" title="1">{
         *x = PingResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[1]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[1]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *PingResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3097,7 +3101,7 @@ func (*PingResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *PingResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[1]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3120,10 +3124,12 @@ type ProbeRequest struct {
 
 func (x *ProbeRequest) Reset() <span class="cov8" title="1">{
         *x = ProbeRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[2]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[2]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *ProbeRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3133,7 +3139,7 @@ func (*ProbeRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *ProbeRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[2]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3158,10 +3164,12 @@ type ProbeResponse struct {
 
 func (x *ProbeResponse) Reset() <span class="cov8" title="1">{
         *x = ProbeResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[3]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[3]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *ProbeResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3171,7 +3179,7 @@ func (*ProbeResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *ProbeResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[3]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3201,10 +3209,12 @@ type InfoRequest struct {
 
 func (x *InfoRequest) Reset() <span class="cov8" title="1">{
         *x = InfoRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[4]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[4]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *InfoRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3214,7 +3224,7 @@ func (*InfoRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *InfoRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[4]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3240,10 +3250,12 @@ type InfoResponse struct {
 
 func (x *InfoResponse) Reset() <span class="cov8" title="1">{
         *x = InfoResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[5]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[5]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *InfoResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3253,7 +3265,7 @@ func (*InfoResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *InfoResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[5]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3290,10 +3302,12 @@ type MembersRequest struct {
 
 func (x *MembersRequest) Reset() <span class="cov8" title="1">{
         *x = MembersRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[6]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[6]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *MembersRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3303,7 +3317,7 @@ func (*MembersRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *MembersRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[6]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3328,10 +3342,12 @@ type MembersResponse struct {
 
 func (x *MembersResponse) Reset() <span class="cov8" title="1">{
         *x = MembersResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[7]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[7]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *MembersResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3341,7 +3357,7 @@ func (*MembersResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *MembersResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[7]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3374,10 +3390,12 @@ type JoinRequest struct {
 
 func (x *JoinRequest) Reset() <span class="cov8" title="1">{
         *x = JoinRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[8]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[8]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *JoinRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3387,7 +3405,7 @@ func (*JoinRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *JoinRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[8]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3427,10 +3445,12 @@ type JoinResponse struct {
 
 func (x *JoinResponse) Reset() <span class="cov8" title="1">{
         *x = JoinResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[9]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[9]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *JoinResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3440,7 +3460,7 @@ func (*JoinResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *JoinResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[9]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3482,10 +3502,12 @@ type AddRequest struct {
 
 func (x *AddRequest) Reset() <span class="cov8" title="1">{
         *x = AddRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[10]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[10]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *AddRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3495,7 +3517,7 @@ func (*AddRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *AddRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[10]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3549,10 +3571,12 @@ type AddResponse struct {
 
 func (x *AddResponse) Reset() <span class="cov8" title="1">{
         *x = AddResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[11]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[11]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *AddResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3562,7 +3586,7 @@ func (*AddResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *AddResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[11]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3601,10 +3625,12 @@ type IndexRequest struct {
 
 func (x *IndexRequest) Reset() <span class="cov0" title="0">{
         *x = IndexRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[12]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+                mi := &amp;file_zongzi_proto_msgTypes[12]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *IndexRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3614,7 +3640,7 @@ func (*IndexRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *IndexRequest) ProtoReflect() protoreflect.Message <span class="cov0" title="0">{
         mi := &amp;file_zongzi_proto_msgTypes[12]
-        if x != nil </span><span class="cov0" title="0">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov0" title="0">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov0" title="0">{
                         ms.StoreMessageInfo(mi)
@@ -3644,10 +3670,12 @@ type IndexResponse struct {
 
 func (x *IndexResponse) Reset() <span class="cov0" title="0">{
         *x = IndexResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[13]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+                mi := &amp;file_zongzi_proto_msgTypes[13]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *IndexResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3657,7 +3685,7 @@ func (*IndexResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *IndexResponse) ProtoReflect() protoreflect.Message <span class="cov0" title="0">{
         mi := &amp;file_zongzi_proto_msgTypes[13]
-        if x != nil </span><span class="cov0" title="0">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov0" title="0">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov0" title="0">{
                         ms.StoreMessageInfo(mi)
@@ -3683,10 +3711,12 @@ type ApplyRequest struct {
 
 func (x *ApplyRequest) Reset() <span class="cov8" title="1">{
         *x = ApplyRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[14]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[14]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *ApplyRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3696,7 +3726,7 @@ func (*ApplyRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *ApplyRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[14]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3736,10 +3766,12 @@ type ApplyResponse struct {
 
 func (x *ApplyResponse) Reset() <span class="cov8" title="1">{
         *x = ApplyResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[15]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[15]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *ApplyResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3749,7 +3781,7 @@ func (*ApplyResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *ApplyResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[15]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3789,10 +3821,12 @@ type CommitRequest struct {
 
 func (x *CommitRequest) Reset() <span class="cov8" title="1">{
         *x = CommitRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[16]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[16]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *CommitRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3802,7 +3836,7 @@ func (*CommitRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *CommitRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[16]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3839,10 +3873,12 @@ type CommitResponse struct {
 
 func (x *CommitResponse) Reset() <span class="cov8" title="1">{
         *x = CommitResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[17]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[17]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *CommitResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3852,7 +3888,7 @@ func (*CommitResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *CommitResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[17]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3879,10 +3915,12 @@ type ReadRequest struct {
 
 func (x *ReadRequest) Reset() <span class="cov8" title="1">{
         *x = ReadRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[18]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[18]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *ReadRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3892,7 +3930,7 @@ func (*ReadRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *ReadRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[18]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3939,10 +3977,12 @@ type ReadResponse struct {
 
 func (x *ReadResponse) Reset() <span class="cov8" title="1">{
         *x = ReadResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[19]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[19]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *ReadResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -3952,7 +3992,7 @@ func (*ReadResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *ReadResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[19]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -3993,10 +4033,12 @@ type WatchRequest struct {
 
 func (x *WatchRequest) Reset() <span class="cov8" title="1">{
         *x = WatchRequest{}
-        mi := &amp;file_zongzi_proto_msgTypes[20]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[20]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *WatchRequest) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -4006,7 +4048,7 @@ func (*WatchRequest) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *WatchRequest) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[20]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -4053,10 +4095,12 @@ type WatchResponse struct {
 
 func (x *WatchResponse) Reset() <span class="cov8" title="1">{
         *x = WatchResponse{}
-        mi := &amp;file_zongzi_proto_msgTypes[21]
-        ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-        ms.StoreMessageInfo(mi)
-}</span>
+        if protoimpl.UnsafeEnabled </span><span class="cov8" title="1">{
+                mi := &amp;file_zongzi_proto_msgTypes[21]
+                ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+                ms.StoreMessageInfo(mi)
+        }</span>
+}
 
 func (x *WatchResponse) String() string <span class="cov0" title="0">{
         return protoimpl.X.MessageStringOf(x)
@@ -4066,7 +4110,7 @@ func (*WatchResponse) ProtoMessage() {<span class="cov0" title="0">}</span>
 
 func (x *WatchResponse) ProtoReflect() protoreflect.Message <span class="cov8" title="1">{
         mi := &amp;file_zongzi_proto_msgTypes[21]
-        if x != nil </span><span class="cov8" title="1">{
+        if protoimpl.UnsafeEnabled &amp;&amp; x != nil </span><span class="cov8" title="1">{
                 ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
                 if ms.LoadMessageInfo() == nil </span><span class="cov8" title="1">{
                         ms.StoreMessageInfo(mi)
@@ -4235,7 +4279,7 @@ func file_zongzi_proto_rawDescGZIP() []byte <span class="cov0" title="0">{
 }
 
 var file_zongzi_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
-var file_zongzi_proto_goTypes = []any{
+var file_zongzi_proto_goTypes = []interface{}{
         (*PingRequest)(nil),     // 0: zongzi.PingRequest
         (*PingResponse)(nil),    // 1: zongzi.PingResponse
         (*ProbeRequest)(nil),    // 2: zongzi.ProbeRequest
@@ -4296,6 +4340,272 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
         if File_zongzi_proto != nil </span><span class="cov0" title="0">{
                 return
         }</span>
+        <span class="cov8" title="1">if !protoimpl.UnsafeEnabled </span><span class="cov0" title="0">{
+                file_zongzi_proto_msgTypes[0].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*PingRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[1].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*PingResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[2].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ProbeRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[3].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ProbeResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[4].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*InfoRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[5].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*InfoResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[6].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*MembersRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[7].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*MembersResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[8].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*JoinRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[9].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*JoinResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[10].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*AddRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[11].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*AddResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[12].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*IndexRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[13].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*IndexResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[14].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ApplyRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[15].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ApplyResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[16].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*CommitRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[17].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*CommitResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[18].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ReadRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[19].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*ReadResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[20].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*WatchRequest); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+                <span class="cov0" title="0">file_zongzi_proto_msgTypes[21].Exporter = func(v interface{}, i int) interface{} </span><span class="cov0" title="0">{
+                        switch v := v.(*WatchResponse); i </span>{
+                        case 0:<span class="cov0" title="0">
+                                return &amp;v.state</span>
+                        case 1:<span class="cov0" title="0">
+                                return &amp;v.sizeCache</span>
+                        case 2:<span class="cov0" title="0">
+                                return &amp;v.unknownFields</span>
+                        default:<span class="cov0" title="0">
+                                return nil</span>
+                        }
+                }
+        }
         <span class="cov8" title="1">type x struct{}
         out := protoimpl.TypeBuilder{
                 File: protoimpl.DescBuilder{
@@ -4319,7 +4629,7 @@ func file_zongzi_proto_init() <span class="cov8" title="1">{
 		
 		<pre class="file" id="file11" style="display: none">// Code generated by protoc-gen-go-grpc. DO NOT EDIT.
 // versions:
-// - protoc-gen-go-grpc v1.5.1
+// - protoc-gen-go-grpc v1.3.0
 // - protoc             v3.12.4
 // source: zongzi.proto
 
@@ -4334,8 +4644,8 @@ import (
 
 // This is a compile-time assertion to ensure that this generated file
 // is compatible with the grpc package it is being compiled against.
-// Requires gRPC-Go v1.64.0 or later.
-const _ = grpc.SupportPackageIsVersion9
+// Requires gRPC-Go v1.32.0 or later.
+const _ = grpc.SupportPackageIsVersion7
 
 const (
         Internal_Ping_FullMethodName    = "/zongzi.Internal/Ping"
@@ -4354,8 +4664,6 @@ const (
 // InternalClient is the client API for Internal service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-//
-// Zongzi uses an internal gRPC service for cluster coordination
 type InternalClient interface {
         // Ping is a noop for timing purposes
         Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
@@ -4383,7 +4691,7 @@ type InternalClient interface {
         // Read provides unary request/response query forwarding
         Read(ctx context.Context, in *ReadRequest, opts ...grpc.CallOption) (*ReadResponse, error)
         // Watch provides streaming query response forwarding
-        Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchResponse], error)
+        Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (Internal_WatchClient, error)
 }
 
 type internalClient struct {
@@ -4395,9 +4703,8 @@ func NewInternalClient(cc grpc.ClientConnInterface) InternalClient <span class="
 }</span>
 
 func (c *internalClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(PingResponse)
-        err := c.cc.Invoke(ctx, Internal_Ping_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Ping_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
@@ -4405,19 +4712,17 @@ func (c *internalClient) Ping(ctx context.Context, in *PingRequest, opts ...grpc
 }
 
 func (c *internalClient) Probe(ctx context.Context, in *ProbeRequest, opts ...grpc.CallOption) (*ProbeResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(ProbeResponse)
-        err := c.cc.Invoke(ctx, Internal_Probe_FullMethodName, in, out, cOpts...)
-        if err != nil </span><span class="cov8" title="1">{
+        err := c.cc.Invoke(ctx, Internal_Probe_FullMethodName, in, out, opts...)
+        if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
 }
 
 func (c *internalClient) Info(ctx context.Context, in *InfoRequest, opts ...grpc.CallOption) (*InfoResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(InfoResponse)
-        err := c.cc.Invoke(ctx, Internal_Info_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Info_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4425,9 +4730,8 @@ func (c *internalClient) Info(ctx context.Context, in *InfoRequest, opts ...grpc
 }
 
 func (c *internalClient) Members(ctx context.Context, in *MembersRequest, opts ...grpc.CallOption) (*MembersResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(MembersResponse)
-        err := c.cc.Invoke(ctx, Internal_Members_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Members_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4435,9 +4739,8 @@ func (c *internalClient) Members(ctx context.Context, in *MembersRequest, opts .
 }
 
 func (c *internalClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc.CallOption) (*JoinResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(JoinResponse)
-        err := c.cc.Invoke(ctx, Internal_Join_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Join_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
@@ -4445,9 +4748,8 @@ func (c *internalClient) Join(ctx context.Context, in *JoinRequest, opts ...grpc
 }
 
 func (c *internalClient) Add(ctx context.Context, in *AddRequest, opts ...grpc.CallOption) (*AddResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(AddResponse)
-        err := c.cc.Invoke(ctx, Internal_Add_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Add_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
@@ -4455,9 +4757,8 @@ func (c *internalClient) Add(ctx context.Context, in *AddRequest, opts ...grpc.C
 }
 
 func (c *internalClient) Index(ctx context.Context, in *IndexRequest, opts ...grpc.CallOption) (*IndexResponse, error) <span class="cov0" title="0">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(IndexResponse)
-        err := c.cc.Invoke(ctx, Internal_Index_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Index_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4465,9 +4766,8 @@ func (c *internalClient) Index(ctx context.Context, in *IndexRequest, opts ...gr
 }
 
 func (c *internalClient) Apply(ctx context.Context, in *ApplyRequest, opts ...grpc.CallOption) (*ApplyResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(ApplyResponse)
-        err := c.cc.Invoke(ctx, Internal_Apply_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Apply_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4475,9 +4775,8 @@ func (c *internalClient) Apply(ctx context.Context, in *ApplyRequest, opts ...gr
 }
 
 func (c *internalClient) Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*CommitResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(CommitResponse)
-        err := c.cc.Invoke(ctx, Internal_Commit_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Commit_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4485,22 +4784,20 @@ func (c *internalClient) Commit(ctx context.Context, in *CommitRequest, opts ...
 }
 
 func (c *internalClient) Read(ctx context.Context, in *ReadRequest, opts ...grpc.CallOption) (*ReadResponse, error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(ReadResponse)
-        err := c.cc.Invoke(ctx, Internal_Read_FullMethodName, in, out, cOpts...)
+        err := c.cc.Invoke(ctx, Internal_Read_FullMethodName, in, out, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
 }
 
-func (c *internalClient) Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchResponse], error) <span class="cov8" title="1">{
-        cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-        stream, err := c.cc.NewStream(ctx, &amp;Internal_ServiceDesc.Streams[0], Internal_Watch_FullMethodName, cOpts...)
+func (c *internalClient) Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (Internal_WatchClient, error) <span class="cov8" title="1">{
+        stream, err := c.cc.NewStream(ctx, &amp;Internal_ServiceDesc.Streams[0], Internal_Watch_FullMethodName, opts...)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov8" title="1">x := &amp;grpc.GenericClientStream[WatchRequest, WatchResponse]{ClientStream: stream}
+        <span class="cov8" title="1">x := &amp;internalWatchClient{stream}
         if err := x.ClientStream.SendMsg(in); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -4510,14 +4807,26 @@ func (c *internalClient) Watch(ctx context.Context, in *WatchRequest, opts ...gr
         <span class="cov8" title="1">return x, nil</span>
 }
 
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type Internal_WatchClient = grpc.ServerStreamingClient[WatchResponse]
+type Internal_WatchClient interface {
+        Recv() (*WatchResponse, error)
+        grpc.ClientStream
+}
+
+type internalWatchClient struct {
+        grpc.ClientStream
+}
+
+func (x *internalWatchClient) Recv() (*WatchResponse, error) <span class="cov8" title="1">{
+        m := new(WatchResponse)
+        if err := x.ClientStream.RecvMsg(m); err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">return m, nil</span>
+}
 
 // InternalServer is the server API for Internal service.
 // All implementations must embed UnimplementedInternalServer
-// for forward compatibility.
-//
-// Zongzi uses an internal gRPC service for cluster coordination
+// for forward compatibility
 type InternalServer interface {
         // Ping is a noop for timing purposes
         Ping(context.Context, *PingRequest) (*PingResponse, error)
@@ -4545,16 +4854,13 @@ type InternalServer interface {
         // Read provides unary request/response query forwarding
         Read(context.Context, *ReadRequest) (*ReadResponse, error)
         // Watch provides streaming query response forwarding
-        Watch(*WatchRequest, grpc.ServerStreamingServer[WatchResponse]) error
+        Watch(*WatchRequest, Internal_WatchServer) error
         mustEmbedUnimplementedInternalServer()
 }
 
-// UnimplementedInternalServer must be embedded to have
-// forward compatible implementations.
-//
-// NOTE: this should be embedded by value instead of pointer to avoid a nil
-// pointer dereference when methods are called.
-type UnimplementedInternalServer struct{}
+// UnimplementedInternalServer must be embedded to have forward compatible implementations.
+type UnimplementedInternalServer struct {
+}
 
 func (UnimplementedInternalServer) Ping(context.Context, *PingRequest) (*PingResponse, error) <span class="cov0" title="0">{
         return nil, status.Errorf(codes.Unimplemented, "method Ping not implemented")
@@ -4586,11 +4892,10 @@ func (UnimplementedInternalServer) Commit(context.Context, *CommitRequest) (*Com
 func (UnimplementedInternalServer) Read(context.Context, *ReadRequest) (*ReadResponse, error) <span class="cov0" title="0">{
         return nil, status.Errorf(codes.Unimplemented, "method Read not implemented")
 }</span>
-func (UnimplementedInternalServer) Watch(*WatchRequest, grpc.ServerStreamingServer[WatchResponse]) error <span class="cov0" title="0">{
+func (UnimplementedInternalServer) Watch(*WatchRequest, Internal_WatchServer) error <span class="cov0" title="0">{
         return status.Errorf(codes.Unimplemented, "method Watch not implemented")
 }</span>
 func (UnimplementedInternalServer) mustEmbedUnimplementedInternalServer() {<span class="cov0" title="0">}</span>
-func (UnimplementedInternalServer) testEmbeddedByValue()                  {<span class="cov8" title="1">}</span>
 
 // UnsafeInternalServer may be embedded to opt out of forward compatibility for this service.
 // Use of this interface is not recommended, as added methods to InternalServer will
@@ -4600,15 +4905,8 @@ type UnsafeInternalServer interface {
 }
 
 func RegisterInternalServer(s grpc.ServiceRegistrar, srv InternalServer) <span class="cov8" title="1">{
-        // If the following call pancis, it indicates UnimplementedInternalServer was
-        // embedded by pointer and is nil.  This will cause panics if an
-        // unimplemented method is ever invoked, so we test this at initialization
-        // time to prevent it from happening at runtime later due to I/O.
-        if t, ok := srv.(interface{ testEmbeddedByValue() }); ok </span><span class="cov8" title="1">{
-                t.testEmbeddedByValue()
-        }</span>
-        <span class="cov8" title="1">s.RegisterService(&amp;Internal_ServiceDesc, srv)</span>
-}
+        s.RegisterService(&amp;Internal_ServiceDesc, srv)
+}</span>
 
 func _Internal_Ping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) <span class="cov8" title="1">{
         in := new(PingRequest)
@@ -4795,11 +5093,21 @@ func _Internal_Watch_Handler(srv interface{}, stream grpc.ServerStream) error <s
         if err := stream.RecvMsg(m); err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
-        <span class="cov8" title="1">return srv.(InternalServer).Watch(m, &amp;grpc.GenericServerStream[WatchRequest, WatchResponse]{ServerStream: stream})</span>
+        <span class="cov8" title="1">return srv.(InternalServer).Watch(m, &amp;internalWatchServer{stream})</span>
 }
 
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type Internal_WatchServer = grpc.ServerStreamingServer[WatchResponse]
+type Internal_WatchServer interface {
+        Send(*WatchResponse) error
+        grpc.ServerStream
+}
+
+type internalWatchServer struct {
+        grpc.ServerStream
+}
+
+func (x *internalWatchServer) Send(m *WatchResponse) error <span class="cov8" title="1">{
+        return x.ServerStream.SendMsg(m)
+}</span>
 
 // Internal_ServiceDesc is the grpc.ServiceDesc for Internal service.
 // It's only intended for direct use with grpc.RegisterService,
