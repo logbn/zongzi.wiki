@@ -55,11 +55,11 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (73.6%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (73.7%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (39.8%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (38.9%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
 				
@@ -319,6 +319,11 @@ func (a *Agent) Start(ctx context.Context) (err error) <span class="cov8" title=
                 }
         }()
         // Resolve member gossip addresses
+        <span class="cov8" title="1">a.hostConfig.Gossip.AdvertiseAddress, err = a.gossipIP(a.hostConfig.Gossip.AdvertiseAddress)
+        if err != nil </span><span class="cov0" title="0">{
+                a.log.Errorf(`Failed to resolve gossip advertise address: %v`, err)
+                return
+        }</span>
         <span class="cov8" title="1">a.hostConfig.Gossip.Seed, err = a.resolvePeerGossipSeed()
         if err != nil </span><span class="cov0" title="0">{
                 a.log.Errorf(`Failed to resolve gossip seeds: %v`, err)
@@ -615,7 +620,8 @@ func (a *Agent) resolvePeerGossipSeed() (gossip []string, err error) <span class
                                 a.log.Warningf("No probe response for %s %+v %v", peerApiAddr, res, err.Error())
                         }</span>
                 }
-                <span class="cov8" title="1">a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
+                <span class="cov8" title="1">a.log.Infof("Peers: %#v", a.peers)
+                a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
                 if len(gossip) &lt; len(a.peers) </span><span class="cov0" title="0">{
                         select </span>{
                         case &lt;-a.ctx.Done():<span class="cov0" title="0">
@@ -685,7 +691,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -1255,7 +1261,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
-                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov8" title="1">{
+                        if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
                                 cmd.Shard.Created = old.Created
                                 fsm.tagsSetNX(cmd.Shard.Tags, old.Tags)
                         }</span> else<span class="cov8" title="1"> if cmd.Shard.ID == 0 &amp;&amp; state.ShardID() == 0 </span><span class="cov8" title="1">{
@@ -2956,7 +2962,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
