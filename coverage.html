@@ -59,7 +59,7 @@
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (38.9%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (40.1%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
 				
@@ -73,21 +73,21 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.6%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (86.0%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (42.3%)</option>
 				
 				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (53.2%)</option>
 				
-				<option value="file12">github.com/logbn/zongzi/shard_client.go (76.9%)</option>
+				<option value="file12">github.com/logbn/zongzi/shard_client.go (73.6%)</option>
 				
-				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (88.2%)</option>
+				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (88.3%)</option>
 				
 				<option value="file14">github.com/logbn/zongzi/shard_client_option.go (50.0%)</option>
 				
 				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.6%)</option>
 				
-				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (90.2%)</option>
+				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (91.8%)</option>
 				
 				<option value="file17">github.com/logbn/zongzi/shard_controls.go (55.6%)</option>
 				
@@ -545,8 +545,8 @@ func (a *Agent) replicaDelete(replicaID uint64) (err error) <span class="cov0" t
 }
 
 // shardLeaderSet sets the leader of a shard
-func (a *Agent) shardLeaderSet(shardID, replicaID uint64) (err error) <span class="cov8" title="1">{
-        _, err = a.primePropose(newCmdShardLeaderSet(shardID, replicaID))
+func (a *Agent) shardLeaderSet(shardID, replicaID, term uint64) (err error) <span class="cov8" title="1">{
+        _, err = a.primePropose(newCmdShardLeaderSet(shardID, replicaID, term))
         if err == nil </span><span class="cov8" title="1">{
                 a.log.Infof("Shard %05d leader set to %05d", shardID, replicaID)
         }</span>
@@ -691,7 +691,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -932,7 +932,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -1296,11 +1296,12 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                 // Set Leader
                 case command_action_leader_set:<span class="cov8" title="1">
                         shard, ok := state.Shard(cmd.Shard.ID)
-                        if !ok </span><span class="cov0" title="0">{
+                        if !ok </span><span class="cov8" title="1">{
                                 fsm.log.Warningf("%v: %#v", ErrShardNotFound, cmd)
                                 break</span>
                         }
                         <span class="cov8" title="1">shard.Leader = cmd.Shard.Leader
+                        shard.Term = cmd.Shard.Term
                         shard.Updated = entry.Index
                         state.shardPut(shard)
                         entry.Result.Value = 1</span>
@@ -1584,13 +1585,14 @@ func newCmdShardStatusUpdate(id uint64, status ShardStatus) (b []byte) <span cla
         return
 }</span>
 
-func newCmdShardLeaderSet(shardID, replicaID uint64) (b []byte) <span class="cov8" title="1">{
+func newCmdShardLeaderSet(shardID, replicaID, term uint64) (b []byte) <span class="cov8" title="1">{
         b, _ = json.Marshal(commandShard{command{
                 Action: command_action_leader_set,
                 Type:   command_type_shard,
         }, Shard{
                 ID:     shardID,
                 Leader: replicaID,
+                Term:   term,
         }})
         return
 }</span>
@@ -3001,7 +3003,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
+                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -5269,9 +5271,10 @@ import (
 // ShardClient can be used to interact with a shard regardless of its placement in the cluster
 // Requests will be forwarded to the appropriate host based on ping
 type ShardClient interface {
-        Index(ctx context.Context) (err error)
         Apply(ctx context.Context, cmd []byte) (value uint64, data []byte, err error)
         Commit(ctx context.Context, cmd []byte) (err error)
+        Index(ctx context.Context) (err error)
+        Leader() (uint64, uint64)
         Read(ctx context.Context, query []byte, stale bool) (value uint64, data []byte, err error)
         Watch(ctx context.Context, query []byte, results chan&lt;- *Result, stale bool) (err error)
 }
@@ -5315,10 +5318,24 @@ func (c *client) Index(ctx context.Context) (err error) <span class="cov0" title
         <span class="cov0" title="0">return</span>
 }
 
+func (c *client) Leader() (replicaID, term uint64) <span class="cov0" title="0">{
+        c.manager.mutex.RLock()
+        leader, ok := c.manager.clientLeader[c.shardID]
+        c.manager.mutex.RUnlock()
+        if ok </span><span class="cov0" title="0">{
+                replicaID = leader.replicaID
+                term = leader.term
+        }</span>
+        <span class="cov0" title="0">return</span>
+}
+
 func (c *client) Apply(ctx context.Context, cmd []byte) (value uint64, data []byte, err error) <span class="cov8" title="1">{
         if c.writeToLeader </span><span class="cov8" title="1">{
-                if client, ok := c.manager.clientLeader[c.shardID]; ok </span><span class="cov8" title="1">{
-                        return client.Apply(ctx, c.shardID, cmd)
+                c.manager.mutex.RLock()
+                leader, ok := c.manager.clientLeader[c.shardID]
+                c.manager.mutex.RUnlock()
+                if ok </span><span class="cov8" title="1">{
+                        return leader.client.Apply(ctx, c.shardID, cmd)
                 }</span>
         }
         <span class="cov8" title="1">c.manager.mutex.RLock()
@@ -5339,8 +5356,11 @@ func (c *client) Apply(ctx context.Context, cmd []byte) (value uint64, data []by
 
 func (c *client) Commit(ctx context.Context, cmd []byte) (err error) <span class="cov8" title="1">{
         if c.writeToLeader </span><span class="cov8" title="1">{
-                if client, ok := c.manager.clientLeader[c.shardID]; ok </span><span class="cov8" title="1">{
-                        return client.Commit(ctx, c.shardID, cmd)
+                c.manager.mutex.RLock()
+                leader, ok := c.manager.clientLeader[c.shardID]
+                c.manager.mutex.RUnlock()
+                if ok </span><span class="cov8" title="1">{
+                        return leader.client.Commit(ctx, c.shardID, cmd)
                 }</span>
         }
         <span class="cov8" title="1">c.manager.mutex.RLock()
@@ -5383,8 +5403,8 @@ func (c *client) Read(ctx context.Context, query []byte, stale bool) (value uint
                 }</span>
         }
         <span class="cov8" title="1">if c.writeToLeader </span><span class="cov8" title="1">{
-                if client, ok := c.manager.clientLeader[c.shardID]; ok </span><span class="cov8" title="1">{
-                        return client.Read(ctx, c.shardID, query, stale)
+                if leader, ok := c.manager.clientLeader[c.shardID]; ok </span><span class="cov8" title="1">{
+                        return leader.client.Read(ctx, c.shardID, query, stale)
                 }</span>
         }
         <span class="cov8" title="1">c.manager.mutex.RLock()
@@ -5427,8 +5447,8 @@ func (c *client) Watch(ctx context.Context, query []byte, results chan&lt;- *Res
                 }</span>
         }
         <span class="cov8" title="1">if c.writeToLeader </span><span class="cov8" title="1">{
-                if client, ok := c.manager.clientLeader[c.shardID]; ok </span><span class="cov8" title="1">{
-                        return client.Watch(ctx, c.shardID, query, results, stale)
+                if leader, ok := c.manager.clientLeader[c.shardID]; ok </span><span class="cov8" title="1">{
+                        return leader.client.Watch(ctx, c.shardID, query, results, stale)
                 }</span>
         }
         <span class="cov8" title="1">c.manager.mutex.RLock()
@@ -5469,7 +5489,7 @@ type clientManager struct {
         ctx             context.Context
         ctxCancel       context.CancelFunc
         clientHost      map[string]hostClient
-        clientLeader    map[uint64]hostClient
+        clientLeader    map[uint64]hostClientLeader
         clientMember    map[uint64]*orderedmap.OrderedMap[int64, hostClient]
         clientReplica   map[uint64]*orderedmap.OrderedMap[int64, hostClient]
         index           uint64
@@ -5479,13 +5499,19 @@ type clientManager struct {
         wg              sync.WaitGroup
 }
 
+type hostClientLeader struct {
+        client    hostClient
+        replicaID uint64
+        term      uint64
+}
+
 func newClientManager(agent *Agent) *clientManager <span class="cov8" title="1">{
         return &amp;clientManager{
                 log:           agent.log,
                 agent:         agent,
                 clock:         clock.New(),
                 clientHost:    map[string]hostClient{},
-                clientLeader:  map[uint64]hostClient{},
+                clientLeader:  map[uint64]hostClientLeader{},
                 clientMember:  map[uint64]*orderedmap.OrderedMap[int64, hostClient]{},
                 clientReplica: map[uint64]*orderedmap.OrderedMap[int64, hostClient]{},
         }
@@ -5529,7 +5555,7 @@ func (c *clientManager) tick() <span class="cov8" title="1">{
                 state.ShardIterateUpdatedAfter(c.index, func(shard Shard) bool </span><span class="cov8" title="1">{
                         shardCount++
                         index = shard.Updated
-                        var leader hostClient
+                        var leaderClient hostClient
                         members := []hostClientPing{}
                         replicas := []hostClientPing{}
                         state.ReplicaIterateByShardID(shard.ID, func(replica Replica) bool </span><span class="cov8" title="1">{
@@ -5556,7 +5582,7 @@ func (c *clientManager) tick() <span class="cov8" title="1">{
                                         members = append(members, hostClientPing{ping.Nanoseconds(), client})
                                 }</span>
                                 <span class="cov8" title="1">if shard.Leader == replica.ID </span><span class="cov8" title="1">{
-                                        leader = client
+                                        leaderClient = client
                                 }</span>
                                 <span class="cov8" title="1">return true</span>
                         })
@@ -5571,8 +5597,10 @@ func (c *clientManager) tick() <span class="cov8" title="1">{
                                 newReplicas.Set(item.ping, item.client)
                         }</span>
                         <span class="cov8" title="1">c.mutex.Lock()
-                        if leader.agent != nil </span><span class="cov8" title="1">{
-                                c.clientLeader[shard.ID] = leader
+                        if leaderClient.agent != nil </span><span class="cov8" title="1">{
+                                c.clientLeader[shard.ID] = hostClientLeader{leaderClient, shard.Leader, shard.Term}
+                        }</span> else<span class="cov8" title="1"> {
+                                delete(c.clientLeader, shard.ID)
                         }</span>
                         <span class="cov8" title="1">c.clientMember[shard.ID] = newMembers
                         c.clientReplica[shard.ID] = newReplicas
@@ -6002,7 +6030,7 @@ func (c *controllerManager) tick() <span class="cov8" title="1">{
                                 index = state.Index()
                                 state.ShardIterateUpdatedAfter(c.index, func(shard Shard) bool </span><span class="cov8" title="1">{
                                         select </span>{
-                                        case &lt;-c.ctx.Done():<span class="cov0" title="0">
+                                        case &lt;-c.ctx.Done():<span class="cov8" title="1">
                                                 return false</span>
                                         default:<span class="cov8" title="1"></span>
                                         }
@@ -6042,12 +6070,12 @@ func (c *controllerManager) tick() <span class="cov8" title="1">{
 }
 
 func (c *controllerManager) LeaderUpdated(info LeaderInfo) <span class="cov8" title="1">{
-        c.log.Infof("[%05d:%05d] LeaderUpdated: %05d", info.ShardID, info.ReplicaID, info.LeaderID)
+        c.log.Infof("[%05d:%05d] LeaderUpdated: %05d (term %d)", info.ShardID, info.ReplicaID, info.LeaderID, info.Term)
         if info.ShardID == 0 </span><span class="cov8" title="1">{
                 c.isLeader.Store(info.LeaderID == info.ReplicaID)
         }</span>
-        <span class="cov8" title="1">if c.index &gt; 0 &amp;&amp; c.isLeader.Load() </span><span class="cov8" title="1">{
-                c.agent.shardLeaderSet(info.ShardID, info.LeaderID)
+        <span class="cov8" title="1">if c.isLeader.Load() </span><span class="cov8" title="1">{
+                c.agent.shardLeaderSet(info.ShardID, info.LeaderID, info.Term)
         }</span>
 }
 
