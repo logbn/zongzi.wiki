@@ -55,11 +55,11 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (73.5%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (73.7%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (40.1%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (39.2%)</option>
 				
 				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
 				
@@ -87,7 +87,7 @@
 				
 				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.6%)</option>
 				
-				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (91.8%)</option>
+				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (90.3%)</option>
 				
 				<option value="file17">github.com/logbn/zongzi/shard_controls.go (55.6%)</option>
 				
@@ -97,7 +97,7 @@
 				
 				<option value="file20">github.com/logbn/zongzi/state_machine_persistent.go (75.0%)</option>
 				
-				<option value="file21">github.com/logbn/zongzi/util.go (50.7%)</option>
+				<option value="file21">github.com/logbn/zongzi/util.go (48.6%)</option>
 				
 				</select>
 			</div>
@@ -691,7 +691,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -1296,7 +1296,7 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                 // Set Leader
                 case command_action_leader_set:<span class="cov8" title="1">
                         shard, ok := state.Shard(cmd.Shard.ID)
-                        if !ok </span><span class="cov8" title="1">{
+                        if !ok </span><span class="cov0" title="0">{
                                 fsm.log.Warningf("%v: %#v", ErrShardNotFound, cmd)
                                 break</span>
                         }
@@ -2688,7 +2688,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         }</span>()
         <span class="cov8" title="1">select </span>{
         case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
-        case &lt;-done:<span class="cov0" title="0"></span>
+        case &lt;-done:<span class="cov8" title="1"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -6030,7 +6030,7 @@ func (c *controllerManager) tick() <span class="cov8" title="1">{
                                 index = state.Index()
                                 state.ShardIterateUpdatedAfter(c.index, func(shard Shard) bool </span><span class="cov8" title="1">{
                                         select </span>{
-                                        case &lt;-c.ctx.Done():<span class="cov8" title="1">
+                                        case &lt;-c.ctx.Done():<span class="cov0" title="0">
                                                 return false</span>
                                         default:<span class="cov8" title="1"></span>
                                         }
@@ -6074,8 +6074,9 @@ func (c *controllerManager) LeaderUpdated(info LeaderInfo) <span class="cov8" ti
         if info.ShardID == 0 </span><span class="cov8" title="1">{
                 c.isLeader.Store(info.LeaderID == info.ReplicaID)
         }</span>
-        <span class="cov8" title="1">if c.isLeader.Load() </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">if c.isLeader.Load() &amp;&amp; c.agent.Status() == AgentStatus_Ready &amp;&amp; info.LeaderID != 0 </span><span class="cov8" title="1">{
                 c.agent.shardLeaderSet(info.ShardID, info.LeaderID, info.Term)
+                c.log.Warningf("[%05d:%05d] Leader Set: %d (term %d)", info.ShardID, info.ReplicaID, info.LeaderID, info.Term)
         }</span>
 }
 
@@ -6382,7 +6383,6 @@ var (
                 NodeHostDir:    "/var/lib/zongzi/raft",
                 RaftAddress:    DefaultRaftAddress,
                 RTTMillisecond: 10,
-                NotifyCommit:   true,
                 WALDir:         "/var/lib/zongzi/wal",
                 Expert: config.ExpertConfig{
                         LogDBFactory: tan.Factory,
@@ -6409,6 +6409,7 @@ type (
         ReplicaConfig = config.Config
         GossipConfig  = config.GossipConfig
         LogDBConfig   = config.LogDBConfig
+        EngineConfig  = config.EngineConfig
 
         LeaderInfo          = raftio.LeaderInfo
         RaftEventListener   = raftio.IRaftEventListener
@@ -6428,7 +6429,11 @@ type (
         ReplicaStatus string
 )
 
-var GetLogger = logger.GetLogger
+var (
+        GetLogger = logger.GetLogger
+
+        GetDefaultEngineConfig = config.GetDefaultEngineConfig
+)
 
 const (
         LogLevelCritical = logger.CRITICAL
@@ -6614,6 +6619,9 @@ func SetLogLevel(level LogLevel) <span class="cov0" title="0">{
         logger.GetLogger("rsm").SetLevel(level)
         logger.GetLogger("transport").SetLevel(level)
         logger.GetLogger("zongzi").SetLevel(level)
+        logger.GetLogger("tan").SetLevel(level)
+        logger.GetLogger("registry").SetLevel(level)
+        logger.GetLogger("config").SetLevel(level)
 }</span>
 
 // SetLogLevelDebug sets a debug log level for most loggers.
