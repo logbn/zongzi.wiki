@@ -69,7 +69,7 @@
 				
 				<option value="file6">github.com/logbn/zongzi/grpc_client_pool.go (71.4%)</option>
 				
-				<option value="file7">github.com/logbn/zongzi/grpc_server.go (72.8%)</option>
+				<option value="file7">github.com/logbn/zongzi/grpc_server.go (72.4%)</option>
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
@@ -97,7 +97,7 @@
 				
 				<option value="file20">github.com/logbn/zongzi/state_machine_persistent.go (75.0%)</option>
 				
-				<option value="file21">github.com/logbn/zongzi/util.go (48.6%)</option>
+				<option value="file21">github.com/logbn/zongzi/util.go (44.3%)</option>
 				
 				</select>
 			</div>
@@ -2464,18 +2464,24 @@ func newGrpcServer(listenAddr string, opts ...grpc.ServerOption) *grpcServer <sp
         }
 }</span>
 
-func (s *grpcServer) Ping(ctx context.Context, req *internal.PingRequest) (res *internal.PingResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Ping(ctx context.Context,
+        req *internal.PingRequest,
+) (resp *internal.PingResponse, err error) <span class="cov8" title="1">{
         return &amp;internal.PingResponse{}, nil
 }</span>
 
-func (s *grpcServer) Probe(ctx context.Context, req *internal.ProbeRequest) (res *internal.ProbeResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Probe(ctx context.Context,
+        req *internal.ProbeRequest,
+) (resp *internal.ProbeResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Probe: %#v`, req)
         return &amp;internal.ProbeResponse{
                 GossipAdvertiseAddress: s.agent.hostConfig.Gossip.AdvertiseAddress,
         }, nil
 }</span>
 
-func (s *grpcServer) Info(ctx context.Context, req *internal.InfoRequest) (res *internal.InfoResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Info(ctx context.Context,
+        req *internal.InfoRequest,
+) (resp *internal.InfoResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Info: %#v`, req)
         return &amp;internal.InfoResponse{
                 HostId:    s.agent.hostID(),
@@ -2483,38 +2489,46 @@ func (s *grpcServer) Info(ctx context.Context, req *internal.InfoRequest) (res *
         }, nil
 }</span>
 
-func (s *grpcServer) Members(ctx context.Context, req *internal.MembersRequest) (res *internal.MembersResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Members(ctx context.Context,
+        req *internal.MembersRequest,
+) (resp *internal.MembersResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Members: %#v`, req)
         return &amp;internal.MembersResponse{
                 Members: s.agent.members,
         }, nil
 }</span>
 
-func (s *grpcServer) Join(ctx context.Context, req *internal.JoinRequest) (res *internal.JoinResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Join(ctx context.Context,
+        req *internal.JoinRequest,
+) (resp *internal.JoinResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
-        res = &amp;internal.JoinResponse{}
+        resp = &amp;internal.JoinResponse{}
         if s.agent.Status() != AgentStatus_Ready </span><span class="cov8" title="1">{
                 err = ErrAgentNotReady
                 return
         }</span>
-        <span class="cov8" title="1">res.Value, err = s.agent.joinPrimeReplica(req.HostId, s.agent.replicaConfig.ShardID, req.IsNonVoting)
+        <span class="cov8" title="1">resp.Value, err = s.agent.joinPrimeReplica(req.HostId, s.agent.replicaConfig.ShardID, req.IsNonVoting)
         return</span>
 }
 
-func (s *grpcServer) Add(ctx context.Context, req *internal.AddRequest) (res *internal.AddResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Add(ctx context.Context,
+        req *internal.AddRequest,
+) (resp *internal.AddResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
-        res = &amp;internal.AddResponse{}
+        resp = &amp;internal.AddResponse{}
         if s.agent.Status() != AgentStatus_Ready </span><span class="cov0" title="0">{
                 err = ErrAgentNotReady
                 return
         }</span>
-        <span class="cov8" title="1">res.Value, err = s.agent.joinShardReplica(req.HostId, req.ShardId, req.ReplicaId, req.IsNonVoting)
+        <span class="cov8" title="1">resp.Value, err = s.agent.joinShardReplica(req.HostId, req.ShardId, req.ReplicaId, req.IsNonVoting)
         return</span>
 }
 
 var emptyCommitResponse = &amp;internal.CommitResponse{}
 
-func (s *grpcServer) Commit(ctx context.Context, req *internal.CommitRequest) (res *internal.CommitResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Commit(ctx context.Context,
+        req *internal.CommitRequest,
+) (resp *internal.CommitResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Propose: %#v`, req)
         if !s.agent.hostConfig.NotifyCommit </span><span class="cov8" title="1">{
                 s.agent.log.Warningf(`%v`, ErrNotifyCommitDisabled)
@@ -2532,7 +2546,7 @@ func (s *grpcServer) Commit(ctx context.Context, req *internal.CommitRequest) (r
                 select </span>{
                 case r := &lt;-rs.ResultC():<span class="cov8" title="1">
                         if r.Committed() </span><span class="cov8" title="1">{
-                                res = emptyCommitResponse
+                                resp = emptyCommitResponse
                         }</span> else<span class="cov0" title="0"> if r.Aborted() </span><span class="cov0" title="0">{
                                 err = ErrAborted
                         }</span> else<span class="cov0" title="0"> if r.Dropped() </span><span class="cov0" title="0">{
@@ -2551,14 +2565,16 @@ func (s *grpcServer) Commit(ctx context.Context, req *internal.CommitRequest) (r
                                 err = ErrTimeout
                         }</span>
                 }
-                <span class="cov8" title="1">if err != nil || res != nil </span><span class="cov8" title="1">{
+                <span class="cov8" title="1">if err != nil || resp != nil </span><span class="cov8" title="1">{
                         break</span>
                 }
         }
         <span class="cov8" title="1">return</span>
 }
 
-func (s *grpcServer) Apply(ctx context.Context, req *internal.ApplyRequest) (res *internal.ApplyResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Apply(ctx context.Context,
+        req *internal.ApplyRequest,
+) (resp *internal.ApplyResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Propose: %#v`, req)
         if s.agent.Status() != AgentStatus_Ready </span><span class="cov0" title="0">{
                 err = ErrAgentNotReady
@@ -2573,10 +2589,13 @@ func (s *grpcServer) Apply(ctx context.Context, req *internal.ApplyRequest) (res
                 select </span>{
                 case r := &lt;-rs.ResultC():<span class="cov8" title="1">
                         if r.Completed() </span><span class="cov8" title="1">{
-                                res = &amp;internal.ApplyResponse{
+                                resp = &amp;internal.ApplyResponse{
                                         Value: r.GetResult().Value,
                                         Data:  r.GetResult().Data,
                                 }
+                                // Result cannot be released because ApplyResponse may not be serialized
+                                // This occurs as an optimization in hostClient for requests that do not require forwarding
+                                // ReleaseResult(r.GetResult())
                         }</span> else<span class="cov8" title="1"> if r.Aborted() </span><span class="cov0" title="0">{
                                 err = ErrAborted
                         }</span> else<span class="cov8" title="1"> if r.Dropped() </span><span class="cov0" title="0">{
@@ -2595,23 +2614,29 @@ func (s *grpcServer) Apply(ctx context.Context, req *internal.ApplyRequest) (res
                                 err = ErrTimeout
                         }</span>
                 }
-                <span class="cov8" title="1">if err != nil || res != nil </span><span class="cov8" title="1">{
+                <span class="cov8" title="1">if err != nil || resp != nil </span><span class="cov8" title="1">{
                         break</span>
                 }
         }
         <span class="cov8" title="1">return</span>
 }
 
-func (s *grpcServer) Index(ctx context.Context, req *internal.IndexRequest) (res *internal.IndexResponse, err error) <span class="cov0" title="0">{
+var emptyIndexResponse = &amp;internal.IndexResponse{}
+
+func (s *grpcServer) Index(ctx context.Context,
+        req *internal.IndexRequest,
+) (resp *internal.IndexResponse, err error) <span class="cov0" title="0">{
         // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
-        res = &amp;internal.IndexResponse{}
+        resp = emptyIndexResponse
         err = s.agent.index(ctx, req.ShardId)
         return
 }</span>
 
-func (s *grpcServer) Read(ctx context.Context, req *internal.ReadRequest) (res *internal.ReadResponse, err error) <span class="cov8" title="1">{
+func (s *grpcServer) Read(ctx context.Context,
+        req *internal.ReadRequest,
+) (resp *internal.ReadResponse, err error) <span class="cov8" title="1">{
         // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
-        res = &amp;internal.ReadResponse{}
+        resp = &amp;internal.ReadResponse{}
         query := getLookupQuery()
         query.ctx = ctx
         query.data = req.Data
@@ -2625,9 +2650,11 @@ func (s *grpcServer) Read(ctx context.Context, req *internal.ReadRequest) (res *
                 r, err = s.agent.host.SyncRead(ctx, req.ShardId, query)
         }</span>
         <span class="cov8" title="1">if result, ok := r.(*Result); ok &amp;&amp; result != nil </span><span class="cov8" title="1">{
-                res.Value = result.Value
-                res.Data = result.Data
-                ReleaseResult(result)
+                resp.Value = result.Value
+                resp.Data = result.Data
+                // Result cannot be released because ReadResponse may not be serialized
+                // This occurs as an optimization in hostClient for requests that do not require forwarding
+                // ReleaseResult(result)
         }</span>
         <span class="cov8" title="1">return</span>
 }
@@ -2654,7 +2681,9 @@ func (s *grpcServer) Watch(req *internal.WatchRequest, srv internal.Internal_Wat
                                 if err != nil </span><span class="cov0" title="0">{
                                         s.agent.log.Errorf(`Error sending watch response: %s`, err.Error())
                                 }</span>
-                                <span class="cov8" title="1">ReleaseResult(result)</span>
+                                // Result cannot be released because WatchResponse may not be serialized
+                                // This occurs as an optimization in hostClient for requests that do not require forwarding
+                                // ReleaseResult(result)
                         case &lt;-done:<span class="cov8" title="1">
                                 return</span>
                         }
@@ -6556,7 +6585,7 @@ func newWatchQuery(ctx context.Context, data []byte, result chan *Result) (q *wa
 
 var resultPool = sync.Pool{New: func() any <span class="cov0" title="0">{ return &amp;Result{} }</span>}
 
-func ReleaseResult(r *Result) <span class="cov8" title="1">{
+func ReleaseResult(r *Result) <span class="cov0" title="0">{
         r.Value = 0
         r.Data = r.Data[:0]
         resultPool.Put(r)
