@@ -55,13 +55,13 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (73.1%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (70.2%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
 				
-				<option value="file2">github.com/logbn/zongzi/fsm.go (38.3%)</option>
+				<option value="file2">github.com/logbn/zongzi/fsm.go (37.4%)</option>
 				
-				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (50.0%)</option>
+				<option value="file3">github.com/logbn/zongzi/fsm_cmd.go (47.4%)</option>
 				
 				<option value="file4">github.com/logbn/zongzi/fsm_state_radix.go (43.4%)</option>
 				
@@ -73,19 +73,19 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (85.5%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (86.0%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.7%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (42.3%)</option>
 				
 				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (53.2%)</option>
 				
-				<option value="file12">github.com/logbn/zongzi/shard_client.go (74.8%)</option>
+				<option value="file12">github.com/logbn/zongzi/shard_client.go (72.2%)</option>
 				
 				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (88.2%)</option>
 				
 				<option value="file14">github.com/logbn/zongzi/shard_client_option.go (50.0%)</option>
 				
-				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.6%)</option>
+				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.8%)</option>
 				
 				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (90.2%)</option>
 				
@@ -239,6 +239,10 @@ func (a *Agent) ShardCreate(ctx context.Context, uri string, opts ...ShardOption
                 }</span>)
                 <span class="cov8" title="1">if ok </span><span class="cov0" title="0">{
                         shard = found
+                        // Triggers shard controller for cover replicas
+                        // TODO - Make it so shards can subscribe to host tags
+                        //        Maybe rearchitect the whole reconcile process to be more pub/sub
+                        _, err = a.primePropose(newCmdShardTouch(shard.ID))
                         return
                 }</span>
         }
@@ -271,6 +275,37 @@ func (a *Agent) ShardFind(ctx context.Context, id uint64) (shard Shard, err erro
         err = a.State(ctx, func(state *State) </span><span class="cov0" title="0">{
                 shard, _ = state.Shard(id)
         }</span>)
+        <span class="cov0" title="0">return</span>
+}
+
+// ReplicaAwait waits for local shard replica to be ready
+func (a *Agent) ReplicaAwait(ctx context.Context, d time.Duration, shardID uint64) (err error) <span class="cov0" title="0">{
+        t := time.NewTimer(d)
+        defer t.Stop()
+        var replica Replica
+        for </span><span class="cov0" title="0">{
+                select </span>{
+                case &lt;-ctx.Done():<span class="cov0" title="0">
+                        return</span>
+                case &lt;-t.C:<span class="cov0" title="0">
+                        err = fmt.Errorf("%w: %#v", ErrReplicaNotActive, replica)
+                        return</span>
+                default:<span class="cov0" title="0"></span>
+                }
+                <span class="cov0" title="0">err = a.State(ctx, func(state *State) </span><span class="cov0" title="0">{
+                        state.ReplicaIterateByShardID(shardID, func(r Replica) bool </span><span class="cov0" title="0">{
+                                if r.HostID != a.HostID() </span><span class="cov0" title="0">{
+                                        return true
+                                }</span>
+                                <span class="cov0" title="0">replica = r
+                                return false</span>
+                        })
+                })
+                <span class="cov0" title="0">if replica.Status == ReplicaStatus_Active </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov0" title="0">a.clock.Sleep(250 * time.Millisecond)</span>
+        }
         <span class="cov0" title="0">return</span>
 }
 
@@ -1276,6 +1311,14 @@ func (fsm *fsm) Update(entry Entry) (Result, error) <span class="cov8" title="1"
                         cmd.Shard.Updated = entry.Index
                         state.shardPut(cmd.Shard)
                         entry.Result.Value = cmd.Shard.ID</span>
+                // Touch
+                case command_action_touch:<span class="cov0" title="0">
+                        state.shardTouch(cmd.Shard.ID, entry.Index)
+                        state.ReplicaIterateByShardID(cmd.Shard.ID, func(r Replica) bool </span><span class="cov0" title="0">{
+                                state.hostTouch(r.HostID, entry.Index)
+                                return true
+                        }</span>)
+                        <span class="cov0" title="0">entry.Result.Value = cmd.Shard.ID</span>
                 // Put
                 case command_action_put:<span class="cov8" title="1">
                         if old, ok := state.Shard(cmd.Shard.ID); ok </span><span class="cov0" title="0">{
@@ -1514,11 +1557,11 @@ import (
 )
 
 const (
-        command_type_host     = "host"
-        command_type_replica  = "replica"
-        command_type_shard    = "shard"
-        command_type_snapshot = "snapshot"
+        command_type_host    = "host"
+        command_type_replica = "replica"
+        command_type_shard   = "shard"
 
+        command_action_touch         = "touch"
         command_action_del           = "del"
         command_action_put           = "put"
         command_action_post          = "post"
@@ -1623,6 +1666,16 @@ func newCmdShardDel(shardID uint64) (b []byte) <span class="cov0" title="0">{
         return
 }</span>
 
+func newCmdShardTouch(shardID uint64) (b []byte) <span class="cov0" title="0">{
+        b, _ = json.Marshal(commandShard{command{
+                Action: command_action_touch,
+                Type:   command_type_shard,
+        }, Shard{
+                ID: shardID,
+        }})
+        return
+}</span>
+
 func newCmdReplicaPost(nhid string, shardID uint64, isNonVoting bool) (b []byte) <span class="cov8" title="1">{
         b, _ = json.Marshal(commandReplica{command{
                 Action: command_action_post,
@@ -1683,13 +1736,13 @@ func newCmdTagsRemove(subject any, tagList ...string) []byte <span class="cov0" 
 }</span>
 
 func newCmdTags(action string, subject any, tagList []string) (b []byte) <span class="cov0" title="0">{
-        switch subject.(type) </span>{
+        switch subject := subject.(type) </span>{
         case Host:<span class="cov0" title="0">
                 b, _ = json.Marshal(commandHost{command{
                         Action: action,
                         Type:   command_type_host,
                 }, Host{
-                        ID:   subject.(Host).ID,
+                        ID:   subject.ID,
                         Tags: tagMapFromList(tagList),
                 }})</span>
         case Shard:<span class="cov0" title="0">
@@ -1697,7 +1750,7 @@ func newCmdTags(action string, subject any, tagList []string) (b []byte) <span c
                         Action: action,
                         Type:   command_type_shard,
                 }, Shard{
-                        ID:   subject.(Shard).ID,
+                        ID:   subject.ID,
                         Tags: tagMapFromList(tagList),
                 }})</span>
         case Replica:<span class="cov0" title="0">
@@ -1705,7 +1758,7 @@ func newCmdTags(action string, subject any, tagList []string) (b []byte) <span c
                         Action: action,
                         Type:   command_type_replica,
                 }, Replica{
-                        ID:   subject.(Replica).ID,
+                        ID:   subject.ID,
                         Tags: tagMapFromList(tagList),
                 }})</span>
         }
@@ -1766,19 +1819,16 @@ func newFsmStateRadix() *State <span class="cov8" title="1">{
                         },
                         "RaftAddress": {
                                 Name:         "RaftAddress",
-                                Unique:       false,
                                 AllowMissing: true,
                                 Indexer:      &amp;memdb.StringFieldIndex{Field: "RaftAddress"},
                         },
                         "Tags": {
                                 Name:         "Tags",
-                                Unique:       false,
                                 AllowMissing: true,
                                 Indexer:      &amp;memdb.StringMapFieldIndex{Field: "Tags"},
                         },
                         "Updated": {
                                 Name:         "Updated",
-                                Unique:       false,
                                 AllowMissing: true,
                                 Indexer:      &amp;memdb.UintFieldIndex{Field: "Updated"},
                         },
@@ -1800,13 +1850,11 @@ func newFsmStateRadix() *State <span class="cov8" title="1">{
                         },
                         "Tags": {
                                 Name:         "Tags",
-                                Unique:       false,
                                 AllowMissing: true,
                                 Indexer:      &amp;memdb.StringMapFieldIndex{Field: "Tags"},
                         },
                         "Updated": {
                                 Name:         "Updated",
-                                Unique:       false,
                                 AllowMissing: true,
                                 Indexer:      &amp;memdb.UintFieldIndex{Field: "Updated"},
                         },
@@ -1822,17 +1870,14 @@ func newFsmStateRadix() *State <span class="cov8" title="1">{
                         },
                         "HostID": {
                                 Name:    "HostID",
-                                Unique:  false,
                                 Indexer: &amp;memdb.UUIDFieldIndex{Field: "HostID"},
                         },
                         "ShardID": {
                                 Name:    "ShardID",
-                                Unique:  false,
                                 Indexer: &amp;memdb.UintFieldIndex{Field: "ShardID"},
                         },
                         "Tags": {
                                 Name:         "Tags",
-                                Unique:       false,
                                 AllowMissing: true,
                                 Indexer:      &amp;memdb.StringMapFieldIndex{Field: "Tags"},
                         },
@@ -1868,7 +1913,7 @@ func (fsm *State) commit() <span class="cov8" title="1">{
         fsm.txn.Commit()
 }</span>
 
-func (fsm *State) rollback() <span class="cov0" title="0">{
+func (fsm *State) abort() <span class="cov0" title="0">{
         fsm.txn.Abort()
 }</span>
 
@@ -2498,7 +2543,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         }</span>()
         <span class="cov8" title="1">select </span>{
         case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
-        case &lt;-done:<span class="cov0" title="0"></span>
+        case &lt;-done:<span class="cov8" title="1"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -3009,7 +3054,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -3043,12 +3088,13 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                         item.Config.ShardID = shard.ID
                         item.Config.ReplicaID = replica.ID
                         item.Config.IsNonVoting = replica.IsNonVoting
+                        item.Config.WaitReady = true
                         c.agent.log.Infof("[%05d:%05d] Host Controller: Starting replica: %s", shard.ID, replica.ID, shard.Type)
                         if item.StateMachineFactory != nil </span><span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -5449,14 +5495,6 @@ func (c *client) Read(ctx context.Context, query []byte, stale bool) (value uint
                         return
                 }</span>
         }
-        <span class="cov8" title="1">if c.writeToLeader </span><span class="cov8" title="1">{
-                c.manager.mutex.RLock()
-                leader, ok := c.manager.clientLeader[c.shardID]
-                c.manager.mutex.RUnlock()
-                if ok </span><span class="cov8" title="1">{
-                        return leader.client.Read(ctx, c.shardID, query, stale)
-                }</span>
-        }
         <span class="cov8" title="1">c.manager.mutex.RLock()
         list, ok := c.manager.clientMember[c.shardID]
         c.manager.mutex.RUnlock()
@@ -5494,14 +5532,6 @@ func (c *client) Watch(ctx context.Context, query []byte, results chan&lt;- *Res
                 }
                 <span class="cov8" title="1">if run &amp;&amp; err == nil </span><span class="cov8" title="1">{
                         return
-                }</span>
-        }
-        <span class="cov8" title="1">if c.writeToLeader </span><span class="cov8" title="1">{
-                c.manager.mutex.RLock()
-                leader, ok := c.manager.clientLeader[c.shardID]
-                c.manager.mutex.RUnlock()
-                if ok </span><span class="cov8" title="1">{
-                        return leader.client.Watch(ctx, c.shardID, query, results, stale)
                 }</span>
         }
         <span class="cov8" title="1">c.manager.mutex.RLock()
@@ -5745,39 +5775,40 @@ func (c *shardControllerDefault) Reconcile(state *State, shard Shard, controls C
                 if !strings.HasPrefix(tagKey, "placement:") </span><span class="cov0" title="0">{
                         continue</span>
                 }
-                <span class="cov8" title="1">if tagKey == `placement:vary` </span><span class="cov8" title="1">{
+                <span class="cov8" title="1">tagKey = tagKey[len("placement:"):]
+                if tagKey == `vary` </span><span class="cov8" title="1">{
                         // ex: placement:vary=geo:zone
                         vary[tagValue] = true
-                }</span> else<span class="cov8" title="1"> if tagKey == `placement:member` </span><span class="cov8" title="1">{
+                }</span> else<span class="cov8" title="1"> if tagKey == `member` </span><span class="cov8" title="1">{
                         // ex: placement:member=3;geo:region=us-central1
                         parts := strings.Split(tagValue, ";")
                         i, err := strconv.Atoi(parts[0])
                         if err != nil </span><span class="cov0" title="0">{
-                                c.log.Warningf(`Invalid tag placement:member %s %s`, tagKey, err.Error())
+                                c.log.Warningf(`Invalid tag placement:%s %s`, tagKey, err.Error())
                                 continue</span>
                         }
                         <span class="cov8" title="1">desired[`member`] = i
                         filters[`member`] = parts[1:]</span>
-                } else<span class="cov8" title="1"> if strings.HasPrefix(tagKey, `placement:replica:`) </span><span class="cov8" title="1">{
-                        // ex: placement:replica:read=6;host:class=storage-replica
-                        group := tagKey[len(`placement:replica:`):]
+                } else<span class="cov8" title="1"> if strings.HasPrefix(tagKey, `replica:`) </span><span class="cov8" title="1">{
+                        // ex: placement:replica:read=6;host:class=storage-replica;geo:region=us-central1
+                        group := tagKey[len(`replica:`):]
                         if len(group) == 0 </span><span class="cov0" title="0">{
-                                c.log.Warningf(`Invalid tag placement:replica - "%s"`, tagKey)
+                                c.log.Warningf(`Invalid tag placement:%s - group name missing.`, tagKey)
                                 continue</span>
                         }
                         <span class="cov8" title="1">if group == `member` </span><span class="cov0" title="0">{
-                                c.log.Warningf(`Invalid tag placement:replica - group name "member" is reserved.`)
+                                c.log.Warningf(`Invalid tag placement:%s - group name "member" is reserved.`, tagKey)
                                 continue</span>
                         }
                         <span class="cov8" title="1">parts := strings.Split(tagValue, ";")
                         i, err := strconv.Atoi(parts[0])
                         if err != nil </span><span class="cov0" title="0">{
-                                c.log.Warningf(`Invalid tag placement:replica %s %s`, tagKey, err.Error())
+                                c.log.Warningf(`Invalid tag placement:%s %s`, tagKey, err.Error())
                                 continue</span>
                         }
                         <span class="cov8" title="1">desired[group] = i
                         filters[group] = parts[1:]</span>
-                } else<span class="cov8" title="1"> if tagKey == `placement:cover` </span><span class="cov8" title="1">{
+                } else<span class="cov8" title="1"> if tagKey == `cover` </span><span class="cov8" title="1">{
                         // ex: placement:cover=host:class=compute
                         for _, t := range strings.Split(tagValue, ";") </span><span class="cov8" title="1">{
                                 k, v := c.parseTag(t)
@@ -5909,7 +5940,7 @@ func (c *shardControllerDefault) Reconcile(state *State, shard Shard, controls C
                 var n = missingReplicaCount[group]
                 for range n </span><span class="cov8" title="1">{
                         if len(matches[group]) == 0 </span><span class="cov8" title="1">{
-                                err = fmt.Errorf(`No more matching hosts`)
+                                err = fmt.Errorf(`No more matching hosts for %s`, group)
                                 break</span>
                         }
                         // Find the vary tag values with the fewest replicas
@@ -5930,8 +5961,8 @@ func (c *shardControllerDefault) Reconcile(state *State, shard Shard, controls C
                                 err = fmt.Errorf(`Failed to find an available host matching vary criteria`)
                                 break</span>
                         }
-                        // TODO - Ensure a host is available with the full tag set rather than each individually to avoid pathological edge case w/ multiple vary tags.
-                        // Build vary tag set with fewest replicas
+                        // TODO - Ensure a host is available with the full tag set rather than each individually to avoid
+                        // pathological edge case w/ multiple vary tags. Build vary tag set with fewest replicas
                         <span class="cov8" title="1">var varyTags []string
                         for tagKey, replicaCount := range varyTagCounts </span><span class="cov0" title="0">{
                                 if replicaCount &gt; 0 &amp;&amp; group == `member` </span><span class="cov0" title="0">{
@@ -5950,6 +5981,7 @@ func (c *shardControllerDefault) Reconcile(state *State, shard Shard, controls C
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if len(varyTags) == 0 || c.matchTagFilter(host.Tags, varyTags) </span><span class="cov8" title="1">{
+                                        // Finally, create a new replica if required and return
                                         replicaID, err = controls.Create(host.ID, shard.ID, group != `member`)
                                         if err != nil </span><span class="cov0" title="0">{
                                                 return
