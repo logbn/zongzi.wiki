@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (70.8%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (71.0%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
 				
@@ -79,7 +79,7 @@
 				
 				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (53.8%)</option>
 				
-				<option value="file12">github.com/logbn/zongzi/shard_client.go (72.2%)</option>
+				<option value="file12">github.com/logbn/zongzi/shard_client.go (70.9%)</option>
 				
 				<option value="file13">github.com/logbn/zongzi/shard_client_manager.go (88.2%)</option>
 				
@@ -986,7 +986,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -2543,7 +2543,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         }</span>()
         <span class="cov8" title="1">select </span>{
         case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
-        case &lt;-done:<span class="cov0" title="0"></span>
+        case &lt;-done:<span class="cov8" title="1"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -3054,7 +3054,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -5395,7 +5395,7 @@ func newClient(manager *clientManager, shardID uint64, opts ...ClientOption) (c 
 
 func (c *client) Index(ctx context.Context) (err error) <span class="cov0" title="0">{
         c.manager.mutex.RLock()
-        list, ok := c.manager.clientMember[c.shardID]
+        list, ok := c.manager.clientReplica[c.shardID]
         c.manager.mutex.RUnlock()
         if !ok </span><span class="cov0" title="0">{
                 err = ErrShardNotReady
@@ -5477,7 +5477,7 @@ func (c *client) Read(ctx context.Context, query []byte, stale bool) (value uint
         var run bool
         if stale </span><span class="cov8" title="1">{
                 c.manager.mutex.RLock()
-                list, ok := c.manager.clientMember[c.shardID]
+                list, ok := c.manager.clientReplica[c.shardID]
                 c.manager.mutex.RUnlock()
                 if !ok </span><span class="cov0" title="0">{
                         err = ErrShardNotReady
@@ -5513,10 +5513,9 @@ func (c *client) Read(ctx context.Context, query []byte, stale bool) (value uint
 }
 
 func (c *client) Watch(ctx context.Context, query []byte, results chan&lt;- *Result, stale bool) (err error) <span class="cov8" title="1">{
-        var run bool
         if stale </span><span class="cov8" title="1">{
                 c.manager.mutex.RLock()
-                list, ok := c.manager.clientMember[c.shardID]
+                list, ok := c.manager.clientReplica[c.shardID]
                 c.manager.mutex.RUnlock()
                 if !ok </span><span class="cov0" title="0">{
                         err = ErrShardNotReady
@@ -5524,15 +5523,10 @@ func (c *client) Watch(ctx context.Context, query []byte, results chan&lt;- *Res
                 }</span>
                 <span class="cov8" title="1">el := list.Front()
                 for ; el != nil; el = el.Next() </span><span class="cov8" title="1">{
-                        run = true
-                        err = el.Value.Watch(ctx, c.shardID, query, results, stale)
-                        if err == nil </span><span class="cov8" title="1">{
-                                break</span>
-                        }
+                        if err = el.Value.Watch(ctx, c.shardID, query, results, stale); err == nil </span><span class="cov8" title="1">{
+                                return
+                        }</span>
                 }
-                <span class="cov8" title="1">if run &amp;&amp; err == nil </span><span class="cov8" title="1">{
-                        return
-                }</span>
         }
         <span class="cov8" title="1">c.manager.mutex.RLock()
         list, ok := c.manager.clientMember[c.shardID]
@@ -5659,9 +5653,8 @@ func (c *clientManager) tick() <span class="cov8" title="1">{
                                         }</span>
                                         <span class="cov8" title="1">pings[replica.HostID] = ping</span>
                                 }
-                                <span class="cov8" title="1">if replica.IsNonVoting </span><span class="cov8" title="1">{
-                                        replicas = append(replicas, hostClientPing{ping.Nanoseconds(), client})
-                                }</span> else<span class="cov8" title="1"> {
+                                <span class="cov8" title="1">replicas = append(replicas, hostClientPing{ping.Nanoseconds(), client})
+                                if !replica.IsNonVoting </span><span class="cov8" title="1">{
                                         members = append(members, hostClientPing{ping.Nanoseconds(), client})
                                 }</span>
                                 <span class="cov8" title="1">if shard.Leader == replica.ID </span><span class="cov8" title="1">{
