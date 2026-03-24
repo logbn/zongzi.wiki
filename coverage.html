@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (68.8%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (69.0%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
 				
@@ -73,7 +73,7 @@
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (87.1%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.7%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (86.1%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (50.0%)</option>
 				
@@ -87,7 +87,7 @@
 				
 				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.8%)</option>
 				
-				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (90.2%)</option>
+				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (91.8%)</option>
 				
 				<option value="file17">github.com/logbn/zongzi/shard_controls.go (55.6%)</option>
 				
@@ -757,7 +757,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -3286,7 +3286,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
+                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -6258,7 +6258,7 @@ func (c *controllerManager) tick() <span class="cov8" title="1">{
                                 index = state.Index()
                                 state.ShardIterateUpdatedAfter(c.index, func(shard Shard) bool </span><span class="cov8" title="1">{
                                         select </span>{
-                                        case &lt;-c.ctx.Done():<span class="cov0" title="0">
+                                        case &lt;-c.ctx.Done():<span class="cov8" title="1">
                                                 return false</span>
                                         default:<span class="cov8" title="1"></span>
                                         }
