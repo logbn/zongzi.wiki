@@ -87,7 +87,7 @@
 				
 				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.8%)</option>
 				
-				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (91.8%)</option>
+				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (90.2%)</option>
 				
 				<option value="file17">github.com/logbn/zongzi/shard_controls.go (55.6%)</option>
 				
@@ -757,7 +757,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -998,7 +998,7 @@ func (a *Agent) primeInitAwait() (err error) <span class="cov8" title="1">{
                 <span class="cov8" title="1">if err != nil || found </span><span class="cov8" title="1">{
                         break</span>
                 }
-                <span class="cov0" title="0">a.clock.Sleep(100 * time.Millisecond)</span>
+                <span class="cov8" title="1">a.clock.Sleep(100 * time.Millisecond)</span>
         }
         <span class="cov8" title="1">return</span>
 }
@@ -2559,7 +2559,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         }</span>()
         <span class="cov8" title="1">select </span>{
         case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
-        case &lt;-done:<span class="cov8" title="1"></span>
+        case &lt;-done:<span class="cov0" title="0"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -6258,7 +6258,7 @@ func (c *controllerManager) tick() <span class="cov8" title="1">{
                                 index = state.Index()
                                 state.ShardIterateUpdatedAfter(c.index, func(shard Shard) bool </span><span class="cov8" title="1">{
                                         select </span>{
-                                        case &lt;-c.ctx.Done():<span class="cov8" title="1">
+                                        case &lt;-c.ctx.Done():<span class="cov0" title="0">
                                                 return false</span>
                                         default:<span class="cov8" title="1"></span>
                                         }
