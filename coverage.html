@@ -55,9 +55,9 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (69.0%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (68.8%)</option>
 				
-				<option value="file1">github.com/logbn/zongzi/agent_option.go (54.7%)</option>
+				<option value="file1">github.com/logbn/zongzi/agent_option.go (60.4%)</option>
 				
 				<option value="file2">github.com/logbn/zongzi/fsm.go (37.4%)</option>
 				
@@ -69,11 +69,11 @@
 				
 				<option value="file6">github.com/logbn/zongzi/grpc_client_pool.go (71.4%)</option>
 				
-				<option value="file7">github.com/logbn/zongzi/grpc_server.go (75.6%)</option>
+				<option value="file7">github.com/logbn/zongzi/grpc_server.go (75.1%)</option>
 				
 				<option value="file8">github.com/logbn/zongzi/host_client.go (87.1%)</option>
 				
-				<option value="file9">github.com/logbn/zongzi/host_controller.go (86.1%)</option>
+				<option value="file9">github.com/logbn/zongzi/host_controller.go (84.7%)</option>
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (50.0%)</option>
 				
@@ -87,7 +87,7 @@
 				
 				<option value="file15">github.com/logbn/zongzi/shard_controller_default.go (77.8%)</option>
 				
-				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (91.8%)</option>
+				<option value="file16">github.com/logbn/zongzi/shard_controller_manager.go (90.2%)</option>
 				
 				<option value="file17">github.com/logbn/zongzi/shard_controls.go (55.6%)</option>
 				
@@ -97,7 +97,7 @@
 				
 				<option value="file20">github.com/logbn/zongzi/state_machine_persistent.go (78.3%)</option>
 				
-				<option value="file21">github.com/logbn/zongzi/util.go (40.7%)</option>
+				<option value="file21">github.com/logbn/zongzi/util.go (45.7%)</option>
 				
 				</select>
 			</div>
@@ -525,6 +525,10 @@ func (a *Agent) StateMachineRegister(uri string, factory any, config ...ReplicaC
         <span class="cov8" title="1">a.shardTypes[uri] = t
         return</span>
 }
+
+func (a *Agent) ClusterName() string <span class="cov0" title="0">{
+        return a.clusterName
+}</span>
 
 // Status returns the agent status.
 func (a *Agent) Status() AgentStatus <span class="cov8" title="1">{
@@ -1135,8 +1139,8 @@ type HostMemory = LogDBConfig
 // WithHostMemory sets the maximum memory alloted to the raft log
 //
 //        zongzi.WithHostMemory(zongzi.HostMemory256)
-func WithHostMemoryLimit(limit HostMemory) AgentOption <span class="cov0" title="0">{
-        return func(a *Agent) error </span><span class="cov0" title="0">{
+func WithHostMemoryLimit(limit HostMemory) AgentOption <span class="cov8" title="1">{
+        return func(a *Agent) error </span><span class="cov8" title="1">{
                 a.hostConfig.Expert.LogDB = limit
                 return nil
         }</span>
@@ -2559,7 +2563,7 @@ func (s *grpcServer) Start(a *Agent) error <span class="cov8" title="1">{
         }</span>()
         <span class="cov8" title="1">select </span>{
         case &lt;-a.ctx.Done():<span class="cov8" title="1"></span>
-        case &lt;-done:<span class="cov0" title="0"></span>
+        case &lt;-done:<span class="cov8" title="1"></span>
         }
         <span class="cov8" title="1">return err</span>
 }
@@ -2588,7 +2592,6 @@ func (s *grpcServer) Ping(ctx context.Context,
 func (s *grpcServer) Probe(ctx context.Context,
         req *internal.ProbeRequest,
 ) (resp *internal.ProbeResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Probe: %#v`, req)
         return &amp;internal.ProbeResponse{
                 GossipAdvertiseAddress: s.agent.hostConfig.Gossip.AdvertiseAddress,
         }, nil
@@ -2597,7 +2600,6 @@ func (s *grpcServer) Probe(ctx context.Context,
 func (s *grpcServer) Info(ctx context.Context,
         req *internal.InfoRequest,
 ) (resp *internal.InfoResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Info: %#v`, req)
         return &amp;internal.InfoResponse{
                 HostId:    s.agent.hostID(),
                 ReplicaId: s.agent.replicaConfig.ReplicaID,
@@ -2607,7 +2609,6 @@ func (s *grpcServer) Info(ctx context.Context,
 func (s *grpcServer) Members(ctx context.Context,
         req *internal.MembersRequest,
 ) (resp *internal.MembersResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Members: %#v`, req)
         return &amp;internal.MembersResponse{
                 Members: s.agent.members,
         }, nil
@@ -2616,7 +2617,6 @@ func (s *grpcServer) Members(ctx context.Context,
 func (s *grpcServer) Join(ctx context.Context,
         req *internal.JoinRequest,
 ) (resp *internal.JoinResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
         resp = &amp;internal.JoinResponse{}
         if s.agent.Status() != AgentStatus_Ready </span><span class="cov8" title="1">{
                 err = ErrAgentNotReady
@@ -2629,7 +2629,6 @@ func (s *grpcServer) Join(ctx context.Context,
 func (s *grpcServer) Add(ctx context.Context,
         req *internal.AddRequest,
 ) (resp *internal.AddResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Join: %#v`, req)
         resp = &amp;internal.AddResponse{}
         if s.agent.Status() != AgentStatus_Ready </span><span class="cov0" title="0">{
                 err = ErrAgentNotReady
@@ -2644,7 +2643,6 @@ var emptyCommitResponse = &amp;internal.CommitResponse{}
 func (s *grpcServer) Commit(ctx context.Context,
         req *internal.CommitRequest,
 ) (resp *internal.CommitResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Propose: %#v`, req)
         if !s.agent.hostConfig.NotifyCommit </span><span class="cov8" title="1">{
                 s.agent.log.Warningf(`%v`, ErrNotifyCommitDisabled)
         }</span>
@@ -2690,7 +2688,6 @@ func (s *grpcServer) Commit(ctx context.Context,
 func (s *grpcServer) Apply(ctx context.Context,
         req *internal.ApplyRequest,
 ) (resp *internal.ApplyResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Propose: %#v`, req)
         if s.agent.Status() != AgentStatus_Ready </span><span class="cov0" title="0">{
                 err = ErrAgentNotReady
                 return
@@ -2708,9 +2705,6 @@ func (s *grpcServer) Apply(ctx context.Context,
                                         Value: r.GetResult().Value,
                                         Data:  r.GetResult().Data,
                                 }
-                                // Result cannot be released because ApplyResponse may not be serialized
-                                // This occurs as an optimization in hostClient for requests that do not require forwarding
-                                // ReleaseResult(r.GetResult())
                         }</span> else<span class="cov8" title="1"> if r.Aborted() </span><span class="cov0" title="0">{
                                 err = ErrAborted
                         }</span> else<span class="cov8" title="1"> if r.Dropped() </span><span class="cov0" title="0">{
@@ -2741,7 +2735,6 @@ var emptyIndexResponse = &amp;internal.IndexResponse{}
 func (s *grpcServer) Index(ctx context.Context,
         req *internal.IndexRequest,
 ) (resp *internal.IndexResponse, err error) <span class="cov0" title="0">{
-        // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
         resp = emptyIndexResponse
         err = s.agent.index(ctx, req.ShardId)
         return
@@ -2750,7 +2743,6 @@ func (s *grpcServer) Index(ctx context.Context,
 func (s *grpcServer) Read(ctx context.Context,
         req *internal.ReadRequest,
 ) (resp *internal.ReadResponse, err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
         resp = &amp;internal.ReadResponse{}
         query := getLookupQuery()
         query.ctx = ctx
@@ -2767,25 +2759,19 @@ func (s *grpcServer) Read(ctx context.Context,
         <span class="cov8" title="1">if result, ok := r.(*Result); ok &amp;&amp; result != nil </span><span class="cov8" title="1">{
                 resp.Value = result.Value
                 resp.Data = result.Data
-                // Result cannot be released because ReadResponse may not be serialized
-                // This occurs as an optimization in hostClient for requests that do not require forwarding
-                // ReleaseResult(result)
         }</span>
         <span class="cov8" title="1">return</span>
 }
 
 func (s *grpcServer) Watch(req *internal.WatchRequest, srv internal.Internal_WatchServer) (err error) <span class="cov8" title="1">{
-        // s.agent.log.Debugf(`gRPC Req Query: %#v`, req)
+        done := make(chan bool)
         query := getWatchQuery()
         query.ctx = srv.Context()
         query.data = req.Data
         query.result = make(chan *Result)
         defer query.Release()
-        var done = make(chan bool)
-        var wg sync.WaitGroup
-        wg.Add(1)
-        go func() </span><span class="cov8" title="1">{
-                defer wg.Done()
+        wg := sync.WaitGroup{}
+        wg.Go(func() </span><span class="cov8" title="1">{
                 for </span><span class="cov8" title="1">{
                         select </span>{
                         case result := &lt;-query.result:<span class="cov8" title="1">
@@ -2796,14 +2782,11 @@ func (s *grpcServer) Watch(req *internal.WatchRequest, srv internal.Internal_Wat
                                 if err != nil </span><span class="cov0" title="0">{
                                         s.agent.log.Errorf(`Error sending watch response: %s`, err.Error())
                                 }</span>
-                                // Result cannot be released because WatchResponse may not be serialized
-                                // This occurs as an optimization in hostClient for requests that do not require forwarding
-                                // ReleaseResult(result)
                         case &lt;-done:<span class="cov8" title="1">
                                 return</span>
                         }
                 }
-        }()
+        })
         <span class="cov8" title="1">if req.Stale </span><span class="cov8" title="1">{
                 _, err = s.agent.host.StaleRead(req.ShardId, query)
         }</span> else<span class="cov8" title="1"> {
@@ -2817,14 +2800,29 @@ func (s *grpcServer) Watch(req *internal.WatchRequest, srv internal.Internal_Wat
 }
 
 func (s *grpcServer) Stream(srv grpc.BidiStreamingServer[internal.StreamRequest, internal.StreamResponse]) (err error) <span class="cov8" title="1">{
-        var in = make(chan []byte)
-        var out = make(chan *Result)
-        var wg sync.WaitGroup
-        var done = make(chan bool)
+        first, err := srv.Recv()
+        if err != nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+        <span class="cov8" title="1">var req *internal.StreamConnect
+        switch ut := first.RequestUnion.(type) </span>{
+        case *internal.StreamRequest_StreamConnect:<span class="cov8" title="1">
+                req = ut.StreamConnect</span>
+        default:<span class="cov0" title="0">
+                err = ErrStreamConnectMissing
+                return</span>
+        }
+        <span class="cov8" title="1">done := make(chan bool)
+        query := getStreamQuery()
+        query.ctx = srv.Context()
+        query.in = make(chan []byte)
+        query.out = make(chan *Result)
+        defer query.Release()
+        wg := sync.WaitGroup{}
         wg.Go(func() </span><span class="cov8" title="1">{
                 for </span><span class="cov8" title="1">{
                         select </span>{
-                        case res := &lt;-out:<span class="cov8" title="1">
+                        case res := &lt;-query.out:<span class="cov8" title="1">
                                 err := srv.Send(&amp;internal.StreamResponse{
                                         Value: res.Value,
                                         Data:  res.Data,
@@ -2837,22 +2835,6 @@ func (s *grpcServer) Stream(srv grpc.BidiStreamingServer[internal.StreamRequest,
                         }
                 }
         })
-        <span class="cov8" title="1">var query = getStreamQuery()
-        var connectReq *internal.StreamConnect
-        first, err := srv.Recv()
-        if err != nil </span><span class="cov0" title="0">{
-                return
-        }</span>
-        <span class="cov8" title="1">switch ut := first.RequestUnion.(type) </span>{
-        case *internal.StreamRequest_StreamConnect:<span class="cov8" title="1">
-                connectReq = ut.StreamConnect
-                query.ctx = srv.Context()
-                query.in = in
-                query.out = out</span>
-        default:<span class="cov0" title="0">
-                err = ErrStreamConnectMissing
-                return</span>
-        }
         <span class="cov8" title="1">go func() </span><span class="cov8" title="1">{
                 for </span><span class="cov8" title="1">{
                         req, err := srv.Recv()
@@ -2861,19 +2843,19 @@ func (s *grpcServer) Stream(srv grpc.BidiStreamingServer[internal.StreamRequest,
                         }</span>
                         <span class="cov8" title="1">switch ut := req.RequestUnion.(type) </span>{
                         case *internal.StreamRequest_StreamMessage:<span class="cov8" title="1">
-                                in &lt;- ut.StreamMessage.Data</span>
+                                query.in &lt;- ut.StreamMessage.Data</span>
                         default:<span class="cov0" title="0">
                                 err = ErrStreamConnectDuplicate
                                 return</span>
                         }
                 }
         }()
-        <span class="cov8" title="1">if connectReq.Stale </span><span class="cov8" title="1">{
-                _, err = s.agent.host.StaleRead(connectReq.ShardId, query)
+        <span class="cov8" title="1">if req.Stale </span><span class="cov8" title="1">{
+                _, err = s.agent.host.StaleRead(req.ShardId, query)
         }</span> else<span class="cov8" title="1"> {
                 ctx, cancel := context.WithTimeout(srv.Context(), time.Hour&lt;&lt;20) // 1 million hours 🤙
                 defer cancel()
-                _, err = s.agent.host.SyncRead(ctx, connectReq.ShardId, query)
+                _, err = s.agent.host.SyncRead(ctx, req.ShardId, query)
         }</span>
         <span class="cov8" title="1">close(done)
         wg.Wait()
@@ -3104,19 +3086,22 @@ func (c *hostClient) Stream(ctx context.Context, shardID uint64, in &lt;-chan []
                 err = c.agent.grpcServer.Stream(newStreamServer(ctx, shardID, in, out, stale))
         }</span> else<span class="cov8" title="1"> {
                 client, err = c.agent.grpcClientPool.get(c.host.ApiAddress).Stream(ctx)
-                wg.Go(func() </span><span class="cov8" title="1">{
-                        err = client.Send(&amp;internal.StreamRequest{
-                                RequestUnion: &amp;internal.StreamRequest_StreamConnect{
-                                        StreamConnect: &amp;internal.StreamConnect{
-                                                ShardId: shardID,
-                                                Stale:   stale,
-                                        },
+                if err != nil </span><span class="cov0" title="0">{
+                        return
+                }</span>
+                <span class="cov8" title="1">err = client.Send(&amp;internal.StreamRequest{
+                        RequestUnion: &amp;internal.StreamRequest_StreamConnect{
+                                StreamConnect: &amp;internal.StreamConnect{
+                                        ShardId: shardID,
+                                        Stale:   stale,
                                 },
-                        })
-                        if err != nil </span><span class="cov0" title="0">{
-                                return
-                        }</span>
-                        <span class="cov8" title="1">for </span><span class="cov8" title="1">{
+                        },
+                })
+                if err != nil </span><span class="cov0" title="0">{
+                        return
+                }</span>
+                <span class="cov8" title="1">wg.Go(func() </span><span class="cov8" title="1">{
+                        for </span><span class="cov8" title="1">{
                                 select </span>{
                                 case data := &lt;-in:<span class="cov8" title="1">
                                         err := client.Send(&amp;internal.StreamRequest{
@@ -3152,9 +3137,6 @@ func (c *hostClient) Stream(ctx context.Context, shardID uint64, in &lt;-chan []
                 })
                 <span class="cov8" title="1">wg.Wait()</span>
         }
-        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
-                return
-        }</span>
         <span class="cov8" title="1">return</span>
 }
 </pre>
@@ -3286,7 +3268,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 shim := stateMachineFactoryShim(item.StateMachineFactory)
                                 switch replica.Status </span>{
                                 case ReplicaStatus_Bootstrapping:<span class="cov8" title="1">
-                                        if len(members) &lt; 3 </span><span class="cov8" title="1">{
+                                        if len(members) &lt; 3 </span><span class="cov0" title="0">{
                                                 err = fmt.Errorf("Not enough members")
                                                 break</span>
                                         }
@@ -5924,7 +5906,7 @@ func (c *shardControllerDefault) Reconcile(state *State, shard Shard, controls C
                         // ex: placement:vary=geo:zone
                         vary[tagValue] = true
                 }</span> else<span class="cov8" title="1"> if tagKey == `member` </span><span class="cov8" title="1">{
-                        // ex: placement:member=3;geo:region=us-central1
+                        // ex: placement:member=3;host:class=storage
                         parts := strings.Split(tagValue, ";")
                         i, err := strconv.Atoi(parts[0])
                         if err != nil </span><span class="cov0" title="0">{
@@ -5953,7 +5935,7 @@ func (c *shardControllerDefault) Reconcile(state *State, shard Shard, controls C
                         <span class="cov8" title="1">desired[group] = i
                         filters[group] = parts[1:]</span>
                 } else<span class="cov8" title="1"> if tagKey == `cover` </span><span class="cov8" title="1">{
-                        // ex: placement:cover=host:class=compute
+                        // ex: placement:cover=host:group=banana
                         for _, t := range strings.Split(tagValue, ";") </span><span class="cov8" title="1">{
                                 k, v := c.parseTag(t)
                                 state.HostIterateByTag(k, func(h Host) bool </span><span class="cov8" title="1">{
@@ -6258,7 +6240,7 @@ func (c *controllerManager) tick() <span class="cov8" title="1">{
                                 index = state.Index()
                                 state.ShardIterateUpdatedAfter(c.index, func(shard Shard) bool </span><span class="cov8" title="1">{
                                         select </span>{
-                                        case &lt;-c.ctx.Done():<span class="cov8" title="1">
+                                        case &lt;-c.ctx.Done():<span class="cov0" title="0">
                                                 return false</span>
                                         default:<span class="cov8" title="1"></span>
                                         }
@@ -6604,9 +6586,7 @@ import _ "google.golang.org/genproto/protobuf/ptype"
 const (
         projectName = "zongzi"
         projectUri  = "zongzi://github.com/logbn/zongzi"
-        minReplicas = 3
         raftTimeout = time.Second
-        joinTimeout = 5 * time.Second
         waitPeriod  = 500 * time.Millisecond
 )
 
@@ -6803,7 +6783,7 @@ func newWatchQuery(ctx context.Context, data []byte, result chan *Result) (q *wa
         return
 }</span>
 
-func (q *streamQuery) Release() <span class="cov0" title="0">{
+func (q *streamQuery) Release() <span class="cov8" title="1">{
         q.ctx = nil
         q.in = nil
         q.out = nil
