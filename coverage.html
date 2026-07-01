@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/logbn/zongzi/agent.go (69.0%)</option>
+				<option value="file0">github.com/logbn/zongzi/agent.go (68.6%)</option>
 				
 				<option value="file1">github.com/logbn/zongzi/agent_option.go (60.4%)</option>
 				
@@ -77,7 +77,7 @@
 				
 				<option value="file10">github.com/logbn/zongzi/internal/zongzi.pb.go (50.0%)</option>
 				
-				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (56.1%)</option>
+				<option value="file11">github.com/logbn/zongzi/internal/zongzi_grpc.pb.go (55.6%)</option>
 				
 				<option value="file12">github.com/logbn/zongzi/shard_client.go (72.9%)</option>
 				
@@ -686,20 +686,20 @@ func (a *Agent) resolvePeerGossipSeed() (gossip []string, err error) <span class
                                 }</span> else<span class="cov0" title="0"> {
                                         a.log.Warningf(err.Error())
                                 }</span>
-                        } else<span class="cov8" title="1"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
+                        } else<span class="cov0" title="0"> if err != nil &amp;&amp; !strings.HasSuffix(err.Error(), `connect: connection refused"`) </span><span class="cov0" title="0">{
                                 a.log.Warningf("No probe response for %s %+v %v", peerApiAddr, res, err.Error())
                         }</span>
                 }
                 <span class="cov8" title="1">a.log.Infof("Peers: %#v", a.peers)
                 a.log.Infof("Found %d of %d peers %+v", len(gossip), len(a.peers), gossip)
-                if len(gossip) &lt; len(a.peers) </span><span class="cov8" title="1">{
+                if len(gossip) &lt; len(a.peers) </span><span class="cov0" title="0">{
                         select </span>{
                         case &lt;-a.ctx.Done():<span class="cov0" title="0">
                                 err = fmt.Errorf(`Cancelling findGossip (agent stopped)`)
                                 return</span>
-                        case &lt;-a.clock.After(waitPeriod):<span class="cov8" title="1"></span>
+                        case &lt;-a.clock.After(waitPeriod):<span class="cov0" title="0"></span>
                         }
-                        <span class="cov8" title="1">continue</span>
+                        <span class="cov0" title="0">continue</span>
                 }
                 <span class="cov8" title="1">break</span>
         }
@@ -761,7 +761,7 @@ func (a *Agent) resolvePrimeMembership() (members map[uint64]string, init bool, 
                 <span class="cov8" title="1">if len(members)+len(uninitialized) == len(a.peers) </span><span class="cov8" title="1">{
                         var res *internal.MembersResponse
                         for _, apiAddr := range a.peers </span><span class="cov8" title="1">{
-                                if apiAddr == a.advertiseAddress </span><span class="cov0" title="0">{
+                                if apiAddr == a.advertiseAddress </span><span class="cov8" title="1">{
                                         continue</span>
                                 }
                                 <span class="cov8" title="1">if _, ok := uninitialized[apiAddr]; !ok </span><span class="cov8" title="1">{
@@ -3228,7 +3228,7 @@ func (c *hostController) tick() (err error) <span class="cov8" title="1">{
                                 <span class="cov8" title="1">if info.IsNonVoting &amp;&amp; !replica.IsNonVoting </span>{<span class="cov0" title="0">
                                         // Promote to Voting
                                 }</span>
-                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov0" title="0">
+                                <span class="cov8" title="1">if !info.IsNonVoting &amp;&amp; replica.IsNonVoting </span>{<span class="cov8" title="1">
                                         // Demote to NonVoting
                                 }</span>
                         } else<span class="cov0" title="0"> if replica.ShardID &gt; 0 </span>{<span class="cov0" title="0">
@@ -4969,7 +4969,7 @@ func (c *internalClient) Probe(ctx context.Context, in *ProbeRequest, opts ...gr
         cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
         out := new(ProbeResponse)
         err := c.cc.Invoke(ctx, Internal_Probe_FullMethodName, in, out, cOpts...)
-        if err != nil </span><span class="cov8" title="1">{
+        if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">return out, nil</span>
